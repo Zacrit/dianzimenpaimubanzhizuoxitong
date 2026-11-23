@@ -5,7 +5,7 @@ import { hardwareIconSvg } from './hardware-icons.js'
 import { resolveTypography, pickColor } from './typography.js'
 import { FONT_OPTIONS } from './fonts.js'
 import { findBackgroundByFile } from './backgrounds.js'
-import { hexA, hexLum } from './utils.js?v=20261122b1'
+import { hexA, hexLum } from './utils.js?v=20261122b3'
 
 let fab = null
 async function F() {
@@ -484,6 +484,8 @@ const FRAME_LABEL_PAD = 18
 const FRAME_CHAMFER = 7
 /** 值列起点占整行宽度的比例（参考图值列偏右） */
 const FRAME_VALUE_RATIO = 0.6
+/** 旧版式里 iconY 的默认值（图标在水印位置垂直居中），套框后以此为 0 点算增量 */
+const ICON_Y_LEGACY = 25
 
 /**
  * 框颜色：默认用参考图的固定红，开启「跟随主题色」后取当前主题主色。
@@ -609,10 +611,14 @@ async function makeRow(item, idx, o) {
   const framed = !!o.frame
   // 细描边框只有白底描边，没有红块，图标不能拿框色当底色
   const boxed = framed && o.frame.style !== 'outline'
-  // 图标 Group 的原点是中心：套框时给定坐标就是块内中心，logo 天然居中；不套框沿用原写法保持既有版式
+  // 图标 Group 的原点是中心：
+  // - 不套框：沿用旧版式，中心落在 o.top + iconY（state 默认 25 就是旧版式的垂直居中）
+  // - 套框：按框内垂直居中定位，iconY 以旧版式默认值为 0 点做增量，滑杆仍可微调
   const half = o.iconSize / 2
-  const iconCx = framed ? o.left + Math.round(o.frame.tabW / 2) : o.left + typo.iconX
-  const iconCy = framed ? o.top + half : o.top + typo.iconY
+  const iconCx = (framed ? o.left + Math.round(o.frame.tabW / 2) : o.left) + typo.iconX
+  const iconCy = framed
+    ? o.top + half + (typo.iconY - ICON_Y_LEGACY)
+    : o.top + typo.iconY
   const icon = await makeIcon(item, {
     left: iconCx + rowOff(item, 'icon').x,
     top: iconCy + rowOff(item, 'icon').y,
@@ -628,8 +634,9 @@ async function makeRow(item, idx, o) {
   const labelX = framed ? o.frame.labelX : o.left + o.iconSize + o.gap
   const labelTop = o.top + (o.iconSize - typo.labelSize * 1.2) / 2
   // baseLeft/baseTop 记的是「偏移为 0 时对象实际落点」，拖动写回时直接减它，不会被全局排版量重复计入
-  const labelBaseX = labelX + (framed ? 0 : typo.labelX)
-  const labelBaseY = labelTop + (framed ? 0 : typo.labelY)
+  // 套框与否都叠加全局排版量，保证「元素位置」滑杆始终可用
+  const labelBaseX = labelX + typo.labelX
+  const labelBaseY = labelTop + typo.labelY
   objs.push(makeText(item.label || '', {
     left: labelBaseX + rowOff(item, 'label').x,
     top: labelBaseY + rowOff(item, 'label').y,
@@ -639,8 +646,8 @@ async function makeRow(item, idx, o) {
   // 值列：套框时按行宽比例右移，落在分隔条右侧的白底
   const valueX = framed ? o.frame.valueX : labelX + LABEL_COL + o.gap
   const valueTop = o.top + (o.iconSize - typo.valueSize * 1.2) / 2
-  const valueBaseX = valueX + (framed ? 0 : typo.valueX)
-  const valueBaseY = valueTop + (framed ? 0 : typo.valueY)
+  const valueBaseX = valueX + typo.valueX
+  const valueBaseY = valueTop + typo.valueY
   objs.push(makeText(item.value || '', {
     left: valueBaseX + rowOff(item, 'value').x,
     top: valueBaseY + rowOff(item, 'value').y,
