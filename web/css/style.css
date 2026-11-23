@@ -1189,3 +1189,53 @@ input[type="radio"] { width: 16px; height: 16px; accent-color: var(--primary); c
 .booth-lib-name { font-size: 12px; color: var(--sub); }
 .booth-color-box { margin-top: 12px; }
 .booth-color-title { display: block; margin-bottom: 4px; font-size: 12px; color: var(--sub); }
+
+/* ============ 素材页：框框素材 ============ */
+.frame-lib-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.frame-lib-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border: 1px solid #e2e8f2;
+  border-radius: 12px;
+  background: #fff;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color .16s, box-shadow .16s;
+}
+.frame-lib-item:hover {
+  border-color: #b9cdf0;
+  box-shadow: 0 6px 16px rgba(43, 125, 233, .1);
+}
+.frame-lib-item.active {
+  border-color: #2b7de9;
+  box-shadow: 0 0 0 2px rgba(43, 125, 233, .14) inset;
+}
+.frame-lib-item.dragging { opacity: .55; }
+.frame-lib-preview {
+  display: block;
+  width: 100%;
+}
+.frame-lib-preview svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.frame-lib-name {
+  font-size: 12px;
+  color: #33475f;
+}
+.frame-theme-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 12px;
+  font-size: 13px;
+  color: #33475f;
+  cursor: pointer;
+}

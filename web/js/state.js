@@ -24,6 +24,12 @@ export const DEFAULT_CONFIG = {
     decoLines: [],
     // 从素材页「机位素材」拖到画布上的机位牌：{ id, style: pill|round|square|tag|neon, text, color, x, y, w }
     booths: [],
+    // 配置行框（素材页「框框素材」选择）：none 不套框 | tab 斜切标签框 | tabRound 圆角标签框 | outline 细描边框
+    rowFrame: 'none',
+    // 框颜色是否跟随主题主色；关闭时用参考图的固定红
+    frameFollowTheme: false,
+    // 从素材页拖到画布上的独立空框（装饰底板）：{ id, style, color, cx, cy, centered, x, y, w }
+    frames: [],
     typography: {
         fontFamily: 'SimHei',
         titleSize: 46,

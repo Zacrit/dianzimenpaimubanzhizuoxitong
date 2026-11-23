@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>电子门牌模板制作系统</title>
-  <link rel="stylesheet" href="css/style.css?v=20261122ab" />
+  <link rel="stylesheet" href="css/style.css?v=20261122b0" />
 </head>
 <body>
   <aside class="sidebar">
@@ -511,6 +511,14 @@
               <div class="swatch-palette" id="boothColorBar"></div>
             </div>
           </div>
+          <div class="lib-pane" id="libPaneFrame">
+            <p class="hint">点一种框 = 门牌上 7 行配置全部套用该框；拖到右侧画布 = 插入一个独立空框当装饰底板（可拖动、四角缩放，选中后按 Delete 删除）。</p>
+            <label class="frame-theme-toggle">
+              <input type="checkbox" id="frameFollowTheme" />
+              <span>框颜色跟随主题色（关闭时用样图的固定红）</span>
+            </label>
+            <div class="frame-lib-grid" id="frameLibGrid"></div>
+          </div>
         </div>
       </section>
 
@@ -556,7 +564,7 @@
     </footer>
   </main>
 
-  <script type="module" src="js/app.js?v=20261122ab"></script>
+  <script type="module" src="js/app.js?v=20261122b0"></script>
 
   <!-- 布局选择界面（缩略图画廊） -->
   <div id="layoutModal" class="modal-mask" hidden>

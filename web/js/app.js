@@ -4,14 +4,14 @@ import { THEMES, resolveTheme } from './themes.js'
 import { HARDWARE_ICONS, hardwareIconSvg } from './hardware-icons.js'
 import { openIconLibrary } from './icon-library.js'
 import { DEFAULT_CONFIG, SCENES, MODES, STATUS_SEMANTICS, defaultOffsets } from './state.js'
-import { createFabricEditor, renderLayoutThumb, texturePreviewDataUrl } from './fabric-editor.js?v=20261122ab'
+import { createFabricEditor, renderLayoutThumb, texturePreviewDataUrl } from './fabric-editor.js?v=20261122b0'
 import { getBackgrounds, findBackgroundByFile, addCustomBackground, removeBackground, processBackgroundImage } from './backgrounds.js'
 import { setupImageTool } from './image-tool.js'
 import { setupWatermarkTool } from './watermark-tool.js'
 import { setupVideoTool } from './video-tool.js'
 import { buildChildList, buildTemplatePayload, pushOfficialTemplate, exportTemplateImages, uploadImage } from './esl-template.js'
-import { generateImage, waitMs } from './pollinations.js?v=20261122ab'
-import { escapeHtml as escHtml, normalizeHex as toHex, readFileAsDataURL as readAsDataURL, downloadDataUrl } from './utils.js?v=20261122ab'
+import { generateImage, waitMs } from './pollinations.js?v=20261122b0'
+import { escapeHtml as escHtml, normalizeHex as toHex, readFileAsDataURL as readAsDataURL, downloadDataUrl } from './utils.js?v=20261122b0'
 
 // 深拷贝默认配置作为运行时状态
 const config = structuredClone(DEFAULT_CONFIG)
@@ -1744,7 +1744,8 @@ function setupLibTabs() {
     { name: '背景图片', el: document.getElementById('libPaneBg') },
     { name: '线条素材', el: document.getElementById('libPaneLine') },
     { name: '纹理素材', el: document.getElementById('libPaneTexture') },
-    { name: '机位素材', el: document.getElementById('libPaneBooth') }
+    { name: '机位素材', el: document.getElementById('libPaneBooth') },
+    { name: '框框素材', el: document.getElementById('libPaneFrame') }
   ]
   bar.innerHTML = ''
   panes.forEach((p, i) => {
@@ -2057,6 +2058,131 @@ function renderTextureLib() {
   })
 }
 
+/* ============ 素材页：框框素材（整行套框 + 可拖拽的空框底板） ============ */
+const FRAME_OPTIONS = [
+  { id: 'none', name: '不套框', desc: '保持现有图标 + 文字排版' },
+  { id: 'tab', name: '斜切标签框', desc: '左标签块斜切，右侧白底描边（样图样式）' },
+  { id: 'tabRound', name: '圆角标签框', desc: '左标签块圆角，右侧白底描边' },
+  { id: 'outline', name: '细描边框', desc: '只留白底描边和竖分隔条，最轻' }
+]
+let activeFrameId = null
+
+/** 预览用的框图形（纯 SVG，颜色随主题开关变化） */
+function framePreviewSvg(style, color) {
+  const W = 220, H = 46, tabW = Math.round(W * 0.205), c = 6
+  if (style === 'none') {
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"><rect x="2" y="3" width="' + (W - 4) + '" height="' + (H - 6) + '" rx="6" fill="#f6f8fc" stroke="#c8d3e4" stroke-dasharray="6 4"/></svg>'
+  }
+  const body = '<rect x="2" y="3" width="' + (W - 4) + '" height="' + (H - 6) + '" fill="#ffffff" stroke="' + color + '" stroke-width="1.6"/>'
+  const tab = style === 'tabRound'
+    ? '<rect x="2" y="3" width="' + tabW + '" height="' + (H - 6) + '" rx="5" fill="' + color + '"/>'
+    : '<polygon points="' + (2 + c) + ',3 ' + (2 + tabW) + ',3 ' + (2 + tabW - 6) + ',' + (H - 3) + ' ' + (2 + c) + ',' + (H - 3) + ' 2,' + (H - 3 - c) + ' 2,' + (3 + c) + '" fill="' + color + '"/>'
+  const barX = style === 'outline' ? 44 : 2 + tabW + 12 + 44
+  const dot = '<circle cx="' + (2 + tabW / 2) + '" cy="' + (H / 2) + '" r="6" fill="#ffffff" opacity="0.92"/>'
+  return '<svg viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true">' + body + tab +
+    (style === 'outline' ? '' : dot) +
+    '<rect x="' + (2 + tabW + 16) + '" y="18" width="30" height="7" rx="2" fill="' + color + '" opacity="0.85"/>' +
+    '<rect x="' + barX + '" y="12" width="2" height="22" fill="' + color + '"/>' +
+    '<rect x="' + (barX + 14) + '" y="19" width="70" height="6" rx="3" fill="' + color + '" opacity="0.3"/>' +
+    '</svg>'
+}
+
+function selectFrameObject(id) {
+  setTimeout(() => {
+    const cv = fabricEditor && fabricEditor.getCanvas ? fabricEditor.getCanvas() : null
+    if (!cv) return
+    const obj = cv.getObjects().find((o) => o._meta && o._meta.scope === 'frame' && o._meta.id === id)
+    if (obj) { cv.setActiveObject(obj); cv.requestRenderAll() }
+  }, 420)
+}
+
+/** 往画布放一个独立空框；pt 为落点（设计坐标 800×1280），不传则放中间偏下 */
+function addFrame(styleId, pt) {
+  const opt = FRAME_OPTIONS.find((f) => f.id === styleId)
+  if (!opt || opt.id === 'none') return
+  if (!config.frames) config.frames = []
+  const newId = 'fr' + Date.now() + Math.floor(Math.random() * 90 + 10)
+  const cx = pt ? pt.x : 400
+  const cy = pt ? pt.y : 640
+  config.frames.push({
+    id: newId, style: opt.id, color: '', w: 700,
+    cx: Math.round(cx), cy: Math.round(cy), centered: true, x: 0, y: 0
+  })
+  activeFrameId = newId
+  scheduleRender()
+  selectFrameObject(newId)
+  log('已放入空框：' + opt.name + '（四角拖拽改大小，Delete 删除）')
+}
+
+function renderFrameLib() {
+  const grid = document.getElementById('frameLibGrid')
+  if (!grid) return
+  const theme = resolveTheme(config.themeId, config.themeOverrides)
+  const color = config.frameFollowTheme ? theme.primary : '#c62828'
+  const toggle = document.getElementById('frameFollowTheme')
+  if (toggle) toggle.checked = !!config.frameFollowTheme
+  grid.innerHTML = ''
+  FRAME_OPTIONS.forEach((opt) => {
+    const btn = document.createElement('button')
+    btn.type = 'button'
+    btn.className = 'frame-lib-item' + ((config.rowFrame || 'none') === opt.id ? ' active' : '')
+    btn.title = opt.desc + (opt.id === 'none' ? '' : '；也可以直接拖到画布上放一个空框')
+    btn.draggable = opt.id !== 'none'
+    btn.innerHTML = '<span class="frame-lib-preview">' + framePreviewSvg(opt.id, color) + '</span>' +
+      '<span class="frame-lib-name">' + opt.name + '</span>'
+    btn.addEventListener('click', () => {
+      config.rowFrame = opt.id
+      grid.querySelectorAll('.frame-lib-item').forEach((b) => b.classList.toggle('active', b === btn))
+      scheduleRender()
+      log(opt.id === 'none' ? '已取消配置行框' : '配置行已套用：' + opt.name)
+    })
+    btn.addEventListener('dragstart', (e) => {
+      if (!e.dataTransfer || opt.id === 'none') return
+      e.dataTransfer.effectAllowed = 'copy'
+      e.dataTransfer.setData('application/x-banjin-frame', opt.id)
+      e.dataTransfer.setData('text/plain', 'frame:' + opt.id)
+      btn.classList.add('dragging')
+    })
+    btn.addEventListener('dragend', () => btn.classList.remove('dragging'))
+    grid.appendChild(btn)
+  })
+}
+
+function setupFrameDrop() {
+  const stage = document.getElementById('stage')
+  if (!stage || stage.dataset.frameDropReady === '1') return
+  stage.dataset.frameDropReady = '1'
+  const clear = () => stage.classList.remove('drop-target')
+  stage.addEventListener('dragover', (e) => {
+    if (!e.dataTransfer) return
+    const types = Array.prototype.slice.call(e.dataTransfer.types || [])
+    if (types.indexOf('application/x-banjin-frame') < 0) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'copy'
+    stage.classList.add('drop-target')
+  })
+  stage.addEventListener('dragleave', (e) => {
+    if (!e.relatedTarget || !stage.contains(e.relatedTarget)) clear()
+  })
+  stage.addEventListener('drop', (e) => {
+    const types = e.dataTransfer ? Array.prototype.slice.call(e.dataTransfer.types || []) : []
+    if (types.indexOf('application/x-banjin-frame') < 0) return
+    e.preventDefault()
+    clear()
+    const id = e.dataTransfer.getData('application/x-banjin-frame')
+    const ed = typeof fabricEditor !== 'undefined' ? fabricEditor : null
+    const cv = ed && ed.getCanvas ? ed.getCanvas() : null
+    const el = cv && (cv.lowerCanvasEl || (cv.getElement ? cv.getElement() : null))
+    if (!el) return
+    const r = el.getBoundingClientRect()
+    if (!r.width || !r.height) return
+    addFrame(id, {
+      x: (e.clientX - r.left) / r.width * 800,
+      y: (e.clientY - r.top) / r.height * 1280
+    })
+  })
+}
+
 /* ============ 初始化 ============ */
 async function init() {
   renderTabs('sceneTabs', SCENES, currentScene, pickScene)
@@ -2085,12 +2211,23 @@ async function init() {
   renderTextureLib()
   renderBoothLib()
   setupBoothDrop()
+  renderFrameLib()
+  setupFrameDrop()
   setupSettings()
   setupAIGen()
   setupEslInsert()
   $('#roomName').value = config.roomName
   $('#subtitle').value = config.subtitle
   $('#machineNo').value = config.machineNo
+  const frameToggle = document.getElementById('frameFollowTheme')
+  if (frameToggle) {
+    frameToggle.addEventListener('change', () => {
+      config.frameFollowTheme = !!frameToggle.checked
+      renderFrameLib()
+      scheduleRender()
+      log(frameToggle.checked ? '框颜色已改为跟随主题色' : '框颜色已改回固定红')
+    })
+  }
   try {
     log('进入本地制作模式')
     await doRender()

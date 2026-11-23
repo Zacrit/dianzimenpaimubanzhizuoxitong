@@ -1,6 +1,6 @@
 // 视频格式转换：mp4box 解封装 + WebCodecs 重编码 H.264/AAC + mp4-muxer 封装（纯前端）
 import { createFile, DataStream, Muxer, ArrayBufferTarget } from '../vendor/mp4lib.bundle.js'
-import { downloadBlob, baseName, sleep } from './utils.js?v=20261122ab'
+import { downloadBlob, baseName, sleep } from './utils.js?v=20261122b0'
 
 const MAX_BYTES = 10 * 1024 * 1024
 const AUDIO_BITRATE = 96_000

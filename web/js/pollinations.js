@@ -2,7 +2,7 @@
 // 免费额度：同一 IP 每 45 秒 1 张；超额时接口返回 402/503 并提示 "Retry after Ns"
 // 说明：一律走 fetch 拿 blob 再转 dataURL，避免跨域图片污染 canvas 导致导出失败
 
-import { sleep } from './utils.js?v=20261122ab'
+import { sleep } from './utils.js?v=20261122b0'
 
 const ENDPOINT = 'https://image.pollinations.ai/prompt/'
 const MIN_GAP = 45000

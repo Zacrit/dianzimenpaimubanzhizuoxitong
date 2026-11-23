@@ -5,7 +5,7 @@ import { hardwareIconSvg } from './hardware-icons.js'
 import { resolveTypography, pickColor } from './typography.js'
 import { FONT_OPTIONS } from './fonts.js'
 import { findBackgroundByFile } from './backgrounds.js'
-import { hexA, hexLum } from './utils.js?v=20261122ab'
+import { hexA, hexLum } from './utils.js?v=20261122b0'
 
 let fab = null
 async function F() {
@@ -465,36 +465,181 @@ async function makeMedia(m, o) {
   return [img]
 }
 
+/* ============ 配置行框（素材页「框框素材」） ============ */
+/** 参照样图的固定红；关闭「跟随主题」时使用 */
+const FRAME_RED = '#c62828'
+/** 框内上下留白：图标在框内垂直居中的空间 */
+const FRAME_PAD_Y = 9
+/** 斜切标签块右边缘的倾斜量 */
+const FRAME_SKEW = 10
+/** 相邻两个框之间的竖向间隙 */
+const FRAME_GAP_Y = 12
+/** 标签块内图标相对左边的内缩，避免图标压到框线上 */
+const FRAME_PAD_X = 14
+/** 标签块宽度占整行宽度的比例（参考图里红块只包住图标） */
+const FRAME_TAB_RATIO = 0.205
+/** 标签文字与标签块右边缘的间距 */
+const FRAME_LABEL_PAD = 18
+/** 外框四个角的切角长度 */
+const FRAME_CHAMFER = 7
+/** 值列起点占整行宽度的比例（参考图值列偏右） */
+const FRAME_VALUE_RATIO = 0.6
+
+/**
+ * 框颜色：默认用参考图的固定红，开启「跟随主题色」后取当前主题主色。
+ * @param {object} config 运行时配置
+ * @param {object} theme 解析后的配色
+ * @returns {string} 颜色值
+ */
+function frameColorOf(config, theme) {
+  if (config && config.frameFollowTheme) return (theme && theme.primary) || '#2b7de9'
+  return FRAME_RED
+}
+
+/**
+ * 单行框的几何尺寸（相对量，调用方再加 left/top 偏移）。
+ * @param {number} rowW 框宽度
+ * @param {number} iconSize 图标边长，决定框高
+ * @param {number} gap 图标与标签的间距
+ * @returns {{h: number, tabW: number}} h=框高，tabW=左侧标签块宽度
+ */
+function rowFrameGeom(rowW, iconSize, gap) {
+  const h = iconSize + FRAME_PAD_Y * 2
+  // 红块只装图标：按整行宽度取比例，同时保证图标两侧至少留出内缩
+  const tabW = Math.max(
+    FRAME_PAD_X + iconSize + 8,
+    Math.min(Math.round(rowW * FRAME_TAB_RATIO), Math.round(rowW * 0.32))
+  )
+  return { h, tabW }
+}
+
+/**
+ * 画一条配置行的框底板：白底外框 + 左侧标签块 + 标签与值之间的竖分隔条。
+ * 只画形，不含文字；文字颜色由 makeRow 按框配色重设。
+ * @param {{left: number, top: number, w: number, h: number, tabW: number, style: string, color: string}} o 几何参数
+ * @returns {Array<object>} Fabric 对象数组
+ */
+function buildRowFrame(o) {
+  const { left, top, w, h, tabW, style, color } = o
+  const c = FRAME_CHAMFER
+  // 外框切角八边形：四个角各切一小段，和参考图的收边一致
+  const outlinePts = [
+    { x: c, y: 0 }, { x: w - c, y: 0 }, { x: w, y: c }, { x: w, y: h - c },
+    { x: w - c, y: h }, { x: c, y: h }, { x: 0, y: h - c }, { x: 0, y: c }
+  ]
+  // 白底先铺（不带描边），标签块盖在左侧，最后补一圈空心描边，外轮廓才不会被标签块吃掉
+  const objs = [makeRect({ left, top, w, h, fill: '#ffffff' })]
+  if (style !== 'outline') {
+    if (style === 'tabRound') {
+      objs.push(makeRect({ left, top: top + 1.5, w: tabW, h: h - 3, fill: color, rx: 5 }))
+    } else {
+      // 斜切块：左边缘竖直，左侧两个角跟着外框一起切角，右边缘向下内收
+      objs.push(new fab.Polygon(
+        [{ x: c, y: 0 }, { x: tabW, y: 0 }, { x: tabW - FRAME_SKEW, y: h }, { x: c, y: h },
+          { x: 0, y: h - c }, { x: 0, y: c }],
+        {
+          left, top, originX: 'left', originY: 'top',
+          fill: color, strokeWidth: 0, objectCaching: false,
+          selectable: false, evented: false
+        }
+      ))
+    }
+  }
+  // 竖分隔条紧跟在标签列之后（细描边框没有标签块，只留一小段留白）
+  const barX = left + tabW + FRAME_LABEL_PAD + LABEL_COL
+  objs.push(makeRect({ left: barX, top: top + h * 0.22, w: 2.5, h: h * 0.56, fill: color }))
+  objs.push(new fab.Polygon(outlinePts, {
+    left, top, originX: 'left', originY: 'top',
+    fill: 'transparent', stroke: color, strokeWidth: 2,
+    objectCaching: false, selectable: false, evented: false
+  }))
+  return objs
+}
+
+/**
+ * 生成一个独立的空框（装饰底板），可拖动、四角等比缩放。
+ * @param {object} item 画布上的框记录 { id, style, color, x, y, w, cx, cy, centered }
+ * @param {object} theme 解析后的配色
+ * @param {object} config 运行时配置
+ * @returns {object} Fabric Group
+ */
+function makeFrame(item, theme, config) {
+  const style = item.style || 'tab'
+  const color = item.color || frameColorOf(config, theme)
+  const baseW = 700
+  const baseH = 76
+  const tabW = Math.round(baseW * FRAME_TAB_RATIO)
+  const objs = buildRowFrame({ left: 0, top: 0, w: baseW, h: baseH, tabW, style, color })
+  const scale = item.w ? Math.max(0.3, Math.min(2.6, Number(item.w) / baseW)) : 1
+  const x = item.centered
+    ? Math.round((Number(item.cx) || 400) - (baseW * scale) / 2)
+    : Math.round(Number(item.x) || 0)
+  const y = item.centered
+    ? Math.round((Number(item.cy) || 640) - (baseH * scale) / 2)
+    : Math.round(Number(item.y) || 0)
+  const g = new fab.Group(objs, {
+    left: x, top: y, originX: 'left', originY: 'top',
+    scaleX: scale, scaleY: scale,
+    lockRotation: true, lockScalingFlip: true, lockUniScaling: true, objectCaching: false,
+    hasControls: true, hasBorders: true, borderColor: '#6f5cf0', borderScaleFactor: 1.6,
+    cornerColor: '#ffffff', cornerStrokeColor: '#6f5cf0', cornerStyle: 'circle', cornerSize: 16,
+    transparentCorners: false,
+    _meta: { scope: 'frame', id: item.id, baseW, baseH, baseScaleX: 1, baseScaleY: 1, baseLeft: x, baseTop: y },
+    selectable: true, evented: true
+  })
+  g.setControlsVisibility({ mt: false, mb: false, ml: false, mr: false, mtr: false })
+  return g
+}
+
+/**
+ * 构建画布上所有独立空框。
+ * @param {object} config 运行时配置
+ * @param {object} theme 解析后的配色
+ * @returns {Array<object>} Fabric 对象数组
+ */
+function buildFrameObjects(config, theme) {
+  return (config.frames || []).map((f) => makeFrame(f, theme, config)).filter(Boolean)
+}
+
 /* ============ 行（图标 + 标签 + 值） ============ */
 const LABEL_COL = 72
 async function makeRow(item, idx, o) {
   const typo = o.typo
   const objs = []
+  const framed = !!o.frame
+  // 细描边框只有白底描边，没有红块，图标不能拿框色当底色
+  const boxed = framed && o.frame.style !== 'outline'
+  // 图标 Group 的原点是中心：套框时给定坐标就是块内中心，logo 天然居中；不套框沿用原写法保持既有版式
+  const half = o.iconSize / 2
+  const iconCx = framed ? o.left + Math.round(o.frame.tabW / 2) : o.left + typo.iconX
+  const iconCy = framed ? o.top + half : o.top + typo.iconY
   const icon = await makeIcon(item, {
-    left: o.left + typo.iconX + rowOff(item, 'icon').x,
-    top: o.top + typo.iconY + rowOff(item, 'icon').y,
+    left: iconCx + rowOff(item, 'icon').x,
+    top: iconCy + rowOff(item, 'icon').y,
     size: o.iconSize,
-    // 两种布局的图标都用主色→深色渐变，改「深色」档也能立刻看到变化
-    fill: undefined,
-    gradientFill: gradient(0, 0, o.iconSize, o.iconSize, o.theme.primary, o.theme.primaryDark),
-    cutout: o.theme.primary, family: o.family,
+    // 套框时底色与红块一致、只留白色描线图标；不套框沿用主色→深色渐变
+    fill: boxed ? o.frame.color : undefined,
+    gradientFill: boxed ? undefined : gradient(0, 0, o.iconSize, o.iconSize, o.theme.primary, o.theme.primaryDark),
+    cutout: boxed ? '#ffffff' : o.theme.primary, family: o.family,
     meta: { scope: 'icon', index: idx, baseLeft: o.left, baseTop: o.top }
   })
   objs.push(icon)
-  const labelX = o.left + o.iconSize + o.gap
+  // 标签：套框时落在红块右侧白底上，用框色深红粗体（参考图就是这样）
+  const labelX = framed ? o.frame.labelX : o.left + o.iconSize + o.gap
   const labelTop = o.top + (o.iconSize - typo.labelSize * 1.2) / 2
   objs.push(makeText(item.label || '', {
-    left: labelX + typo.labelX + rowOff(item, 'label').x,
-    top: labelTop + typo.labelY + rowOff(item, 'label').y,
-    size: typo.labelSize, bold: typo.labelBold, color: o.labelColor, family: o.family,
+    left: labelX + (framed ? 0 : typo.labelX) + rowOff(item, 'label').x,
+    top: labelTop + (framed ? 0 : typo.labelY) + rowOff(item, 'label').y,
+    size: typo.labelSize, bold: framed ? true : typo.labelBold, color: framed ? o.frame.color : o.labelColor, family: o.family,
     meta: { scope: 'label', index: idx, baseLeft: labelX, baseTop: labelTop }
   }))
-  const valueX = labelX + LABEL_COL + o.gap
+  // 值列：套框时按行宽比例右移，落在分隔条右侧的白底
+  const valueX = framed ? o.frame.valueX : labelX + LABEL_COL + o.gap
   const valueTop = o.top + (o.iconSize - typo.valueSize * 1.2) / 2
   objs.push(makeText(item.value || '', {
-    left: valueX + typo.valueX + rowOff(item, 'value').x,
-    top: valueTop + typo.valueY + rowOff(item, 'value').y,
-    size: typo.valueSize, bold: typo.valueBold, color: o.valueColor, family: o.family,
+    left: valueX + (framed ? 0 : typo.valueX) + rowOff(item, 'value').x,
+    top: valueTop + (framed ? 0 : typo.valueY) + rowOff(item, 'value').y,
+    size: typo.valueSize, bold: framed ? false : typo.valueBold, color: framed ? o.frame.color : o.valueColor, family: o.family,
     meta: { scope: 'value', index: idx, baseLeft: valueX, baseTop: valueTop }
   }))
   return objs
@@ -503,20 +648,43 @@ async function makeRow(item, idx, o) {
 async function buildRows(config, typo, theme, o) {
   const out = []
   let y = o.startY
+  const gap = o.tech ? 18 : 14
+  const frameStyle = config.rowFrame && config.rowFrame !== 'none' ? config.rowFrame : ''
+  const rowW = Math.max(240, o.rowW || CARD_WIDTH - o.left * 2)
+  const frameColor = frameStyle ? frameColorOf(config, theme) : '#ffffff'
+  const geom = frameStyle ? rowFrameGeom(rowW, typo.iconSize, gap) : null
+  const step = geom ? geom.h + FRAME_GAP_Y : typo.iconSize + typo.lineGap
   for (let i = 0; i < (config.items || []).length; i++) {
     const item = config.items[i]
+    const frame = geom
+      ? {
+        style: frameStyle,
+        color: frameColor,
+        tabW: geom.tabW,
+        labelX: o.left + geom.tabW + FRAME_LABEL_PAD,
+        valueX: o.left + Math.round(rowW * FRAME_VALUE_RATIO)
+      }
+      : null
+    if (frame) {
+      // 框在最底层：先画框，再画图标/文字，保证文字压在框上
+      out.push(...buildRowFrame({
+        left: o.left, top: y - FRAME_PAD_Y, w: rowW, h: geom.h, tabW: geom.tabW,
+        style: frameStyle, color: frameColor
+      }))
+    }
     const rowObjs = await makeRow(item, i, {
-      left: o.left, top: y, iconSize: typo.iconSize, gap: o.tech ? 18 : 14,
+      left: o.left, top: y, iconSize: typo.iconSize, gap,
       theme, typo, family: typo.fontFamily,
       labelColor: o.tech ? pickColor(typo.labelColor, '#9fb2cc') : pickColor(typo.labelColor, o.textColor),
       valueColor: o.tech ? pickColor(typo.valueColor, '#f4f8ff') : pickColor(typo.valueColor, o.textColor),
-      tech: o.tech
+      tech: o.tech,
+      frame
     })
     out.push(...rowObjs)
-    if (o.tech && i < config.items.length - 1) {
+    if (o.tech && !frame && i < config.items.length - 1) {
       out.push(makeRect({ left: o.left, top: y + typo.iconSize + 8, w: o.rowW || 600, h: 1, fill: hexA(theme.accent, 0.26) }))
     }
-    y += typo.iconSize + typo.lineGap
+    y += step
   }
   return { objects: out, endY: y }
 }
@@ -984,7 +1152,11 @@ async function buildLayoutObjects(layout, config) {
   else if (layout === 'media-bg') objs = await buildMediaBg(config, theme, typo)
   else if (layout === 'compact') objs = await buildCompact(config, theme, typo)
   else objs = await buildClassicLike(config, theme, typo, layout)
-  return objs.concat(buildDecoObjects(config, theme), buildBoothObjects(config, theme, typo))
+  return objs.concat(
+    buildDecoObjects(config, theme),
+    buildBoothObjects(config, theme, typo),
+    buildFrameObjects(config, theme)
+  )
 }
 
 /* ============ 布局缩略图（供布局选择界面） ============ */
@@ -1199,6 +1371,17 @@ export function createFabricEditor({ hostEl, stageEl, onCommit, onEditText, onMe
         b.centered = false
         onCommit && onCommit({ rerender: true })
         return
+      } else if (meta.scope === 'frame') {
+        // 独立空框：写回位置与缩放后的宽度
+        const f = (currentConfig.frames || []).find((x) => x.id === meta.id)
+        if (!f) return
+        const s = Math.max(0.3, Math.min(2.6, t.scaleX || 1))
+        f.w = Math.round(meta.baseW * s)
+        f.x = Math.round(t.left)
+        f.y = Math.round(t.top)
+        f.centered = false
+        onCommit && onCommit({ rerender: true })
+        return
       } else if (meta.scope === 'icon' || meta.scope === 'label' || meta.scope === 'value') {
         const item = currentConfig.items[meta.index]
         if (!item) return
@@ -1237,8 +1420,12 @@ export function createFabricEditor({ hostEl, stageEl, onCommit, onEditText, onMe
         const t = canvas.getActiveObject()
         if (!t || !t._meta || !currentConfig) return
         const scope = t._meta.scope
-        if (scope !== 'deco' && scope !== 'booth') return
-        const list = scope === 'deco' ? (currentConfig.decoLines || []) : (currentConfig.booths || [])
+        if (scope !== 'deco' && scope !== 'booth' && scope !== 'frame') return
+        const list = scope === 'deco'
+          ? (currentConfig.decoLines || [])
+          : scope === 'booth'
+            ? (currentConfig.booths || [])
+            : (currentConfig.frames || [])
         const i = list.findIndex((d) => d.id === t._meta.id)
         if (i < 0) return
         e.preventDefault()
@@ -1255,7 +1442,8 @@ export function createFabricEditor({ hostEl, stageEl, onCommit, onEditText, onMe
    * 导出原始尺寸（800×1280）PNG。
    * 导出前临时隐藏预览占位提示（_ph）并复位视口变换，导出后原样恢复，保证所见即所得。
    * @returns {Promise<Blob>} PNG 文件
-   */  async function exportBlob() {
+   */
+  async function exportBlob() {
     if (!canvas) throw new Error('预览尚未初始化')
     if (currentConfig) await ensureFont(currentConfig.typography.fontFamily)
     const vpt = canvas.viewportTransform.slice()
