@@ -5,7 +5,7 @@ import { hardwareIconSvg } from './hardware-icons.js'
 import { resolveTypography, pickColor } from './typography.js'
 import { FONT_OPTIONS } from './fonts.js'
 import { findBackgroundByFile } from './backgrounds.js'
-import { hexA, hexLum } from './utils.js?v=20261122b0'
+import { hexA, hexLum } from './utils.js?v=20261122b1'
 
 let fab = null
 async function F() {
@@ -621,26 +621,31 @@ async function makeRow(item, idx, o) {
     fill: boxed ? o.frame.color : undefined,
     gradientFill: boxed ? undefined : gradient(0, 0, o.iconSize, o.iconSize, o.theme.primary, o.theme.primaryDark),
     cutout: boxed ? '#ffffff' : o.theme.primary, family: o.family,
-    meta: { scope: 'icon', index: idx, baseLeft: o.left, baseTop: o.top }
+    meta: { scope: 'icon', index: idx, baseLeft: iconCx, baseTop: iconCy }
   })
   objs.push(icon)
   // 标签：套框时落在红块右侧白底上，用框色深红粗体（参考图就是这样）
   const labelX = framed ? o.frame.labelX : o.left + o.iconSize + o.gap
   const labelTop = o.top + (o.iconSize - typo.labelSize * 1.2) / 2
+  // baseLeft/baseTop 记的是「偏移为 0 时对象实际落点」，拖动写回时直接减它，不会被全局排版量重复计入
+  const labelBaseX = labelX + (framed ? 0 : typo.labelX)
+  const labelBaseY = labelTop + (framed ? 0 : typo.labelY)
   objs.push(makeText(item.label || '', {
-    left: labelX + (framed ? 0 : typo.labelX) + rowOff(item, 'label').x,
-    top: labelTop + (framed ? 0 : typo.labelY) + rowOff(item, 'label').y,
+    left: labelBaseX + rowOff(item, 'label').x,
+    top: labelBaseY + rowOff(item, 'label').y,
     size: typo.labelSize, bold: framed ? true : typo.labelBold, color: framed ? o.frame.color : o.labelColor, family: o.family,
-    meta: { scope: 'label', index: idx, baseLeft: labelX, baseTop: labelTop }
+    meta: { scope: 'label', index: idx, baseLeft: labelBaseX, baseTop: labelBaseY }
   }))
   // 值列：套框时按行宽比例右移，落在分隔条右侧的白底
   const valueX = framed ? o.frame.valueX : labelX + LABEL_COL + o.gap
   const valueTop = o.top + (o.iconSize - typo.valueSize * 1.2) / 2
+  const valueBaseX = valueX + (framed ? 0 : typo.valueX)
+  const valueBaseY = valueTop + (framed ? 0 : typo.valueY)
   objs.push(makeText(item.value || '', {
-    left: valueX + (framed ? 0 : typo.valueX) + rowOff(item, 'value').x,
-    top: valueTop + (framed ? 0 : typo.valueY) + rowOff(item, 'value').y,
+    left: valueBaseX + rowOff(item, 'value').x,
+    top: valueBaseY + rowOff(item, 'value').y,
     size: typo.valueSize, bold: framed ? false : typo.valueBold, color: framed ? o.frame.color : o.valueColor, family: o.family,
-    meta: { scope: 'value', index: idx, baseLeft: valueX, baseTop: valueTop }
+    meta: { scope: 'value', index: idx, baseLeft: valueBaseX, baseTop: valueBaseY }
   }))
   return objs
 }
@@ -1385,10 +1390,9 @@ export function createFabricEditor({ hostEl, stageEl, onCommit, onEditText, onMe
       } else if (meta.scope === 'icon' || meta.scope === 'label' || meta.scope === 'value') {
         const item = currentConfig.items[meta.index]
         if (!item) return
+        // baseLeft/baseTop 已是「偏移为 0 时的实际落点」（含全局排版量与套框内缩），位移量就是偏移本身
         if (!item.offsets) item.offsets = {}
-        const gx = typo[meta.scope + 'X'] || 0
-        const gy = typo[meta.scope + 'Y'] || 0
-        item.offsets[meta.scope] = { x: dx - gx, y: dy - gy }
+        item.offsets[meta.scope] = { x: dx, y: dy }
       } else {
         typo[meta.scope + 'X'] = dx
         typo[meta.scope + 'Y'] = dy

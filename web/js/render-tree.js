@@ -2,7 +2,7 @@ import { el, CARD_WIDTH, CARD_HEIGHT } from './el.js'
 import { resolveTheme } from './themes.js'
 import { hardwareIcon } from './hardware-icons.js'
 import { resolveTypography, pickColor } from './typography.js'
-import { hexA } from './utils.js?v=20261122b0'
+import { hexA } from './utils.js?v=20261122b1'
 
 const translate = (x, y) => `translate(${x || 0}px, ${y || 0}px)`
 
