@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self';" />
+  <title>电子门牌模板制作系统</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="app-header">
+    <h1>电子门牌模板制作系统</h1>
+    <span class="header-sub">本地渲染 · 数据不联网 · 多风格模板素材</span>
+  </header>
+
+  <main class="layout">
+    <section class="panel form-panel">
+      <h2>风格与配色</h2>
+      <div class="field">
+        <label>风格主题</label>
+        <select id="themeSelect"></select>
+      </div>
+      <div class="field">
+        <label>整屏海报风格</label>
+        <select id="posterStyleSelect"></select>
+      </div>
+      <div class="field inline-field">
+        <label class="check"><input id="customPrimaryOn" type="checkbox" /> 自定义主色</label>
+        <input id="customPrimary" type="color" value="#2b7de9" disabled />
+      </div>
+      <div class="field">
+        <label>背景图尺寸</label>
+        <div class="radio-row">
+          <label class="check"><input type="radio" name="size" value="panel" checked /> 配置区 800×880</label>
+          <label class="check"><input type="radio" name="size" value="full" /> 整屏 800×1280</label>
+        </div>
+      </div>
+      <div class="field inline-field">
+        <label class="check"><input id="seatOnlineOn" type="checkbox" /> 自定义上机色</label>
+        <input id="seatOnlineColor" type="color" value="#ed2633" disabled />
+      </div>
+      <div class="field inline-field">
+        <label class="check"><input id="seatOfflineOn" type="checkbox" /> 自定义下机色</label>
+        <input id="seatOfflineColor" type="color" value="#1fd655" disabled />
+      </div>
+
+      <h2>排版调整（字号 / 颜色 / 位置）</h2>
+      <div class="typo-box">
+        <div class="typo-row">
+          <span class="typo-label">标题字号</span>
+          <input id="typoTitleSize" type="range" min="12" max="90" value="46" />
+          <span id="typoTitleSizeVal" class="typo-num">46</span>
+        </div>
+        <div class="typo-row">
+          <span class="typo-label">副标题字号</span>
+          <input id="typoSubtitleSize" type="range" min="10" max="40" value="17" />
+          <span id="typoSubtitleSizeVal" class="typo-num">17</span>
+        </div>
+        <div class="typo-row">
+          <span class="typo-label">标签字号</span>
+          <input id="typoLabelSize" type="range" min="10" max="40" value="16" />
+          <span id="typoLabelSizeVal" class="typo-num">16</span>
+        </div>
+        <div class="typo-row">
+          <span class="typo-label">值字号</span>
+          <input id="typoValueSize" type="range" min="10" max="40" value="17" />
+          <span id="typoValueSizeVal" class="typo-num">17</span>
+        </div>
+        <div class="typo-row">
+          <label class="check"><input id="typoTitleColorOn" type="checkbox" /> 标题颜色</label>
+          <input id="typoTitleColor" type="color" value="#ffffff" disabled />
+        </div>
+        <div class="typo-row">
+          <label class="check"><input id="typoSubtitleColorOn" type="checkbox" /> 副标题颜色</label>
+          <input id="typoSubtitleColor" type="color" value="#ffffff" disabled />
+        </div>
+        <div class="typo-row">
+          <label class="check"><input id="typoLabelColorOn" type="checkbox" /> 标签颜色</label>
+          <input id="typoLabelColor" type="color" value="#ffffff" disabled />
+        </div>
+        <div class="typo-row">
+          <label class="check"><input id="typoValueColorOn" type="checkbox" /> 值颜色</label>
+          <input id="typoValueColor" type="color" value="#ffffff" disabled />
+        </div>
+        <div class="typo-row">
+          <span class="typo-label">水平边距</span>
+          <input id="typoHPadding" type="range" min="0" max="120" value="36" />
+          <span id="typoHPaddingVal" class="typo-num">36</span>
+        </div>
+        <div class="typo-row">
+          <span class="typo-label">垂直偏移</span>
+          <input id="typoVOffset" type="range" min="-300" max="300" value="0" />
+          <span id="typoVOffsetVal" class="typo-num">0</span>
+        </div>
+        <div class="typo-row">
+          <span class="typo-label">行间距</span>
+          <input id="typoLineGap" type="range" min="0" max="60" value="16" />
+          <span id="typoLineGapVal" class="typo-num">16</span>
+        </div>
+      </div>
+
+      <h2>基础信息</h2>
+      <div class="field">
+        <label>房间名称（完整卡使用，背景图留空）</label>
+        <input id="roomName" type="text" placeholder="如：电竞豪华间" />
+      </div>
+      <div class="field">
+        <label>副标题</label>
+        <input id="subtitle" type="text" />
+      </div>
+      <div class="field">
+        <label>机号（完整卡使用）</label>
+        <input id="machineNo" type="text" />
+      </div>
+      <div class="field">
+        <label>顶部图片（整屏尺寸使用）</label>
+        <div class="inline">
+          <button id="pickTop" class="btn btn-ghost" type="button">选择图片</button>
+          <button id="clearTop" class="btn btn-text" type="button">清空</button>
+        </div>
+        <div id="topPath" class="path-text">未选择（使用渐变占位）</div>
+      </div>
+
+      <h2>配置行（数量即背景图行数）</h2>
+      <div class="rows-head">
+        <span class="col-icon">图标</span>
+        <span class="col-label">标签</span>
+        <span class="col-value">值</span>
+        <span class="col-op"></span>
+      </div>
+      <div id="rows"></div>
+      <button id="addRow" class="btn btn-ghost full" type="button">+ 添加一行</button>
+
+      <h2>火山接口设置（AI 背景）</h2>
+      <div class="field">
+        <label>API Key（仅本地保存，不上传）</label>
+        <input id="apiKey" type="password" placeholder="火山方舟 API Key" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label>模型 ID</label>
+        <input id="apiModel" type="text" />
+      </div>
+      <div class="field">
+        <label>接口地址</label>
+        <input id="apiBaseUrl" type="text" />
+      </div>
+      <div class="field">
+        <div class="inline">
+          <button id="saveSettings" class="btn btn-ghost" type="button">保存接口设置</button>
+          <span id="settingsStatus" class="status"></span>
+        </div>
+      </div>
+
+      <h2>素材工具</h2>
+
+      <div class="tool-box">
+        <div class="tool-title">图片尺寸调整（输出 800×1280）</div>
+        <div class="inline">
+          <button id="resizePick" class="btn btn-ghost" type="button">选择图片</button>
+          <button id="resizeRun" class="btn btn-primary" type="button">开始调整</button>
+        </div>
+        <div id="resizePath" class="path-text">未选择</div>
+        <div id="resizeStatus" class="status"></div>
+      </div>
+
+      <div class="tool-box">
+        <div class="tool-title">去水印（区域模糊，填写水印所在矩形）</div>
+        <div id="wmRegions" class="region-list"></div>
+        <div class="inline">
+          <button id="wmPick" class="btn btn-ghost" type="button">选择图片</button>
+          <button id="wmAddRegion" class="btn btn-ghost" type="button">添加区域</button>
+          <button id="wmRun" class="btn btn-primary" type="button">开始去水印</button>
+        </div>
+        <div id="wmPath" class="path-text">未选择</div>
+        <div id="wmStatus" class="status"></div>
+      </div>
+
+      <div class="tool-box">
+        <div class="tool-title">视频转换（H.264 MP4，≤10MB）</div>
+        <div class="inline">
+          <button id="vidPick" class="btn btn-ghost" type="button">选择视频</button>
+          <button id="vidRun" class="btn btn-primary" type="button">开始转换</button>
+        </div>
+        <div id="vidPath" class="path-text">未选择</div>
+        <div id="vidStatus" class="status"></div>
+      </div>
+
+      <div class="tool-box">
+        <div class="tool-title">局域网素材回传（服务器地址即本机 IP）</div>
+        <div class="inline">
+          <button id="lanStartBtn" class="btn btn-ghost" type="button">启动服务</button>
+          <button id="lanStopBtn" class="btn btn-ghost" type="button">停止服务</button>
+        </div>
+        <div id="lanStatus" class="status"></div>
+      </div>
+
+      <h2>输出</h2>
+      <div class="field">
+        <label>输出目录</label>
+        <div class="inline">
+          <button id="pickDir" class="btn btn-ghost" type="button">选择目录</button>
+        </div>
+        <div id="dirPath" class="path-text">未选择（默认桌面 banjin-output）</div>
+      </div>
+      <div class="field">
+        <label>生成素材</label>
+        <div class="checks">
+          <label class="check"><input type="checkbox" data-target="card" checked /> 完整配置卡</label>
+          <label class="check"><input type="checkbox" data-target="background" checked /> 背景底图</label>
+          <label class="check"><input type="checkbox" data-target="poster" checked /> 科技风整屏图</label>
+          <label class="check"><input type="checkbox" data-target="aiPoster" /> AI 整屏图（火山生成）</label>
+          <label class="check"><input type="checkbox" data-target="seatOnline" checked /> 上机图</label>
+          <label class="check"><input type="checkbox" data-target="seatOffline" checked /> 下机图</label>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel preview-panel">
+      <div class="action-bar">
+        <button id="generate" class="btn btn-primary" type="button">生成素材</button>
+        <span id="status" class="status"></span>
+      </div>
+      <div id="livePreview" class="live-preview">
+        <div class="live-preview-head">实时预览（调整即更新，不写文件）</div>
+        <img id="livePreviewImg" alt="实时预览" />
+      </div>
+      <div id="preview" class="preview-grid">
+        <div class="empty-hint">生成后在此预览</div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="renderer.js"></script>
+</body>
+</html>

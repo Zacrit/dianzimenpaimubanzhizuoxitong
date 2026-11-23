@@ -1,0 +1,67 @@
+{
+  "name": "banjin-card-gen",
+  "version": "1.0.0",
+  "description": "网吧包间配置卡 / 平台模板素材生成器（多风格背景图、动态行、可选颜色座位图）",
+  "type": "module",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "node src/cli.js",
+    "desktop": "electron .",
+    "dist": "electron-builder --win nsis portable",
+    "test": "node --test \"test/**/*.test.js\""
+  },
+  "build": {
+    "appId": "com.banjin.cardgen",
+    "productName": "电子门牌模板制作系统",
+    "directories": {
+      "output": "dist"
+    },
+    "asar": true,
+    "asarUnpack": [
+      "**/node_modules/sharp/**",
+      "**/node_modules/@img/**",
+      "**/node_modules/ffmpeg-static/**"
+    ],
+    "files": [
+      "src/**/*",
+      "electron/**/*",
+      "build/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  },
+  "dependencies": {
+    "fabric": "^7.4.0",
+    "ffmpeg-static": "^5.3.0",
+    "mp4-muxer": "5.2.2",
+    "mp4box": "2.5.0",
+    "satori": "^0.63.2",
+    "sharp": "^0.35.5"
+  },
+  "devDependencies": {
+    "electron": "45.2.2",
+    "electron-builder": "26.18.0",
+    "esbuild": "^0.28.2"
+  }
+}

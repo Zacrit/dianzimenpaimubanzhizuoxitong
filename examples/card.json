@@ -1,0 +1,17 @@
+{
+  "roomName": "电竞豪华间",
+  "subtitle": "专业配置 · 畅快竞技",
+  "machineNo": "01",
+  "themeId": "tech-blue",
+  "size": "panel",
+  "themeOverrides": {},
+  "items": [
+    { "icon": "cpu", "label": "CPU", "value": "AMD 7800X" },
+    { "icon": "gpu", "label": "显卡", "value": "RTX 5070" },
+    { "icon": "ram", "label": "内存", "value": "32GB DDR5" },
+    { "icon": "monitor", "label": "显示器", "value": "2K 400Hz" },
+    { "icon": "keyboard", "label": "键盘", "value": "灵风 APEX75" },
+    { "icon": "headset", "label": "耳机", "value": "金恩 H10" },
+    { "icon": "mouse", "label": "鼠标", "value": "雷柏 ESM612S" }
+  ]
+}

@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>电子门牌模板制作系统</title>
+  <link rel="stylesheet" href="css/style.css?v=20261122aa" />
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="brand-logo">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 21V9"/></svg>
+      </span>
+    </div>
+    <nav class="nav">
+      <a class="nav-item active" data-nav="template">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+        <span class="nav-text">模板</span>
+      </a>
+      <a class="nav-item" data-nav="library">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h18M3 12h18M3 17h12"/></svg>
+        <span class="nav-text">素材</span>
+      </a>
+      <div class="nav-sep"></div>
+      <a class="nav-item" data-nav="resize">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="m21 17-5-5-8 8"/></svg>
+        <span class="nav-text">调整</span>
+      </a>
+      <a class="nav-item" data-nav="watermark">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/></svg>
+        <span class="nav-text">去水印</span>
+      </a>
+      <a class="nav-item" data-nav="video">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="15" height="14" rx="2"/><path d="m17 9 5-3v12l-5-3"/></svg>
+        <span class="nav-text">视频</span>
+      </a>
+    </nav>
+    <a class="nav-item nav-bottom" data-nav="settings">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/><line x1="4.9" y1="4.9" x2="7" y2="7"/><line x1="17" y1="17" x2="19.1" y2="19.1"/><line x1="4.9" y1="19.1" x2="7" y2="17"/><line x1="17" y1="7" x2="19.1" y2="4.9"/></svg>
+      <span class="nav-text">设置</span>
+    </a>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="tabs scene-tabs" id="sceneTabs"></div>
+      <button class="btn btn-primary" id="generateBtn" type="button">生成素材</button>
+    </header>
+    <div class="tabs mode-tabs" id="modeTabs"></div>
+
+    <div class="workspace">
+      <!-- 设置 -->
+      <section class="config-panel hidden" id="panel-settings">
+        <div class="panel-scroll">
+          <div class="card">
+            <h3>门牌平台连接</h3>
+            <p class="hint">登录门牌后台（例如 http://mpzt.ksdyun.com:15201），登录成功后在本机保存 token，「插入官方模板」会用它提交模板。</p>
+            <div class="field">
+              <label for="eslBaseUrl">平台地址</label>
+              <input type="text" id="eslBaseUrl" placeholder="如 http://mpzt.ksdyun.com:15201" />
+            </div>
+            <div class="field">
+              <label for="eslUsername">账号</label>
+              <input type="text" id="eslUsername" placeholder="请输入账号" autocomplete="username" />
+            </div>
+            <div class="field">
+              <label for="eslPassword">密码</label>
+              <input type="password" id="eslPassword" placeholder="请输入密码" autocomplete="current-password" />
+            </div>
+            <div class="checks">
+              <label class="check"><input type="checkbox" id="eslRemember" checked /> 在本机记住登录状态</label>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-primary" id="eslLoginBtn" type="button">登录</button>
+              <button class="btn btn-outline" id="eslLogoutBtn" type="button">退出登录</button>
+            </div>
+            <div class="esl-status" id="eslStatus">未连接</div>
+          </div>
+
+          <div class="card">
+            <h3>官方模板参数</h3>
+            <p class="hint">「插入官方模板」时使用；模板名称留空则自动用「房间名-机号」。</p>
+            <div class="field">
+              <label for="eslCategory">模板分类</label>
+              <input type="text" id="eslCategory" value="官方模板" />
+            </div>
+            <div class="field">
+              <label for="eslBizType">业务类型</label>
+              <select id="eslBizType">
+                <option value="internet_bar">网吧电竞</option>
+                <option value="restaurant_box">餐饮包厢</option>
+                <option value="hotel_room">酒店客房</option>
+                <option value="fixed_plate">固定门牌</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="eslTplName">模板名称</label>
+              <input type="text" id="eslTplName" placeholder="留空自动生成" />
+            </div>
+            <p class="hint">说明：目前上传文本与网络图片元素，图标与装饰矩形不会写入官方模板。</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 本地制作 -->
+      <section class="config-panel" id="panel-local">
+        <div class="panel-scroll">
+        <div class="card">
+          <h3>风格与配色</h3>
+          <div class="form-grid">
+            <div class="field">
+              <label>风格主题</label>
+              <select id="themeSelect"></select>
+            </div>
+            <div class="field inline-field">
+              <label class="check"><input type="checkbox" id="customPrimaryOn" /> 自定义配色</label>
+              <input type="color" id="customPrimary" value="#2b7de9" disabled />
+            </div>
+            <div class="theme-swatches" id="themeSwatches" title="当前生效配色"></div>
+            <div class="swatch-palette" id="swatchPalette" hidden></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>背景设置</h3>
+          <p class="hint" id="bgHint">勾选「启用自定义背景」后覆盖主题底色；选择「科技卡片」布局时始终生效。</p>
+          <div class="bg-mode">
+            <label class="check"><input type="checkbox" id="bgEnabled" /> 启用自定义背景</label>
+          </div>
+          <div class="bg-mode" id="bgBody">
+            <label class="check"><input type="radio" name="bgMode" value="gradient" checked /> 渐变色</label>
+            <label class="check"><input type="radio" name="bgMode" value="solid" /> 纯色</label>
+            <label class="check"><input type="radio" name="bgMode" value="image" /> 背景图</label>
+          </div>
+
+          <div id="bgGradientControls">
+            <div class="color-pair">
+              <div class="field">
+                <label>起始色</label>
+                <input type="color" id="bgFrom" value="#0a1428" />
+              </div>
+              <div class="field">
+                <label>结束色</label>
+                <input type="color" id="bgTo" value="#173056" />
+              </div>
+            </div>
+            <div class="field">
+              <label>渐变方向</label>
+              <select id="bgAngle">
+                <option value="180">从上到下</option>
+                <option value="160" selected>纵向微斜</option>
+                <option value="135">左上到右下</option>
+                <option value="90">从左到右</option>
+                <option value="45">左下到右上</option>
+                <option value="0">从下到上</option>
+                <option value="225">右上到左下</option>
+                <option value="270">从右到左</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field" id="bgSolidControls" hidden>
+            <label>背景纯色</label>
+            <input type="color" id="bgSolid" value="#0c1830" />
+          </div>
+
+          <div id="bgImageControls" hidden>
+            <button type="button" id="pickBgImageBtn" class="btn-secondary">插入背景图</button>
+            <div id="bgImagePreview" class="bg-image-preview"><span class="hint">未选择背景图，点击上方按钮从素材库选择</span></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>布局模板</h3>
+          <div class="field">
+            <label>选择布局</label>
+            <select id="layoutSelect" hidden></select>
+            <span id="layoutCurrentName" class="layout-current-name" hidden></span>
+            <button type="button" id="openLayoutBtn" hidden>选择布局</button>
+            <div class="layout-inline-grid" id="layoutInlineGrid"></div>
+          </div>
+          <div class="media-pick">
+            <label>顶部 / 背景媒体（图片或视频）</label>
+            <div class="media-pick-row">
+              <button type="button" id="mediaUploadBtn" class="btn-secondary">上传媒体</button>
+              <span id="mediaName" class="media-name">未选择</span>
+              <button type="button" id="mediaClearBtn" class="icon-del" title="移除媒体" hidden>×</button>
+            </div>
+            <input type="file" id="mediaFile" accept="image/*,video/*" hidden />
+            <p class="hint">视频将自动截取一帧作为封面，导出为静态图片</p>
+          </div>
+          <div id="mediaCardControls" hidden>
+            <div class="type-section-title">媒体区尺寸与位置 <small>（可在画布上拖拽调整）</small></div>
+            <div class="range-row"><span>媒体区宽度</span><input type="range" data-media="width" min="100" max="800" value="800" /><b data-val="mediaWidth">800</b></div>
+            <div class="range-row"><span>媒体区高度</span><input type="range" data-media="height" min="80" max="900" value="438" /><b data-val="mediaHeight">438</b></div>
+            <div class="range-row"><span>水平位置 X</span><input type="range" data-media="x" min="-300" max="300" value="0" /><b data-val="mediaX">0</b></div>
+            <div class="range-row"><span>垂直位置 Y</span><input type="range" data-media="y" min="-300" max="600" value="0" /><b data-val="mediaY">0</b></div>
+            <div class="range-row"><span>填充方式</span><select id="mediaFit" style="flex:1"><option value="contain" selected>完整显示（contain）</option><option value="cover">裁剪填满（cover）</option></select></div>
+          </div>
+        </div>
+
+        <div class="card typo-card">
+          <h3>排版调整</h3>
+
+          <div class="type-section">
+            <div class="type-section-title">字体</div>
+            <select id="fontSelect" class="font-select"></select>
+          </div>
+
+          <div class="type-section">
+            <div class="type-section-title">字号与图标</div>
+            <div class="range-row"><span>标题字号</span><input type="range" data-typo="titleSize" min="12" max="90" value="46" /><b data-val="titleSize">46</b></div>
+            <div class="range-row"><span>副标题字号</span><input type="range" data-typo="subtitleSize" min="10" max="40" value="17" /><b data-val="subtitleSize">17</b></div>
+            <div class="range-row"><span>标签字号</span><input type="range" data-typo="labelSize" min="10" max="40" value="16" /><b data-val="labelSize">16</b></div>
+            <div class="range-row"><span>值字号</span><input type="range" data-typo="valueSize" min="10" max="40" value="17" /><b data-val="valueSize">17</b></div>
+            <div class="range-row"><span>图标大小</span><input type="range" data-typo="iconSize" min="28" max="96" value="48" /><b data-val="iconSize">48</b></div>
+          </div>
+
+          <div class="type-section">
+            <div class="type-section-title">间距与边距</div>
+            <div class="range-row"><span>水平边距</span><input type="range" data-typo="hPadding" min="0" max="120" value="36" /><b data-val="hPadding">36</b></div>
+            <div class="range-row"><span>垂直偏移</span><input type="range" data-typo="vOffset" min="-300" max="300" value="0" /><b data-val="vOffset">0</b></div>
+            <div class="range-row"><span>行间距</span><input type="range" data-typo="lineGap" min="0" max="60" value="16" /><b data-val="lineGap">16</b></div>
+          </div>
+
+          <div class="type-section">
+            <div class="type-section-title">元素位置 <small>（也可直接在预览里拖动）</small></div>
+            <div class="offset-list">
+              <div class="offset-item">
+                <div class="offset-name">图标</div>
+                <div class="offset-controls">
+                  <div class="mini-range"><em>X</em><input type="range" data-typo="iconX" min="-300" max="300" value="0" /><b data-val="iconX">0</b></div>
+                  <div class="mini-range"><em>Y</em><input type="range" data-typo="iconY" min="-200" max="200" value="0" /><b data-val="iconY">0</b></div>
+                </div>
+              </div>
+              <div class="offset-item">
+                <div class="offset-name">标签</div>
+                <div class="offset-controls">
+                  <div class="mini-range"><em>X</em><input type="range" data-typo="labelX" min="-300" max="300" value="0" /><b data-val="labelX">0</b></div>
+                  <div class="mini-range"><em>Y</em><input type="range" data-typo="labelY" min="-200" max="200" value="0" /><b data-val="labelY">0</b></div>
+                </div>
+              </div>
+              <div class="offset-item">
+                <div class="offset-name">值</div>
+                <div class="offset-controls">
+                  <div class="mini-range"><em>X</em><input type="range" data-typo="valueX" min="-300" max="300" value="0" /><b data-val="valueX">0</b></div>
+                  <div class="mini-range"><em>Y</em><input type="range" data-typo="valueY" min="-200" max="200" value="0" /><b data-val="valueY">0</b></div>
+                </div>
+              </div>
+              <div class="offset-item">
+                <div class="offset-name">标题</div>
+                <div class="offset-controls">
+                  <div class="mini-range"><em>X</em><input type="range" data-typo="titleX" min="-300" max="300" value="0" /><b data-val="titleX">0</b></div>
+                  <div class="mini-range"><em>Y</em><input type="range" data-typo="titleY" min="-200" max="200" value="0" /><b data-val="titleY">0</b></div>
+                </div>
+              </div>
+              <div class="offset-item">
+                <div class="offset-name">副标题</div>
+                <div class="offset-controls">
+                  <div class="mini-range"><em>X</em><input type="range" data-typo="subtitleX" min="-300" max="300" value="0" /><b data-val="subtitleX">0</b></div>
+                  <div class="mini-range"><em>Y</em><input type="range" data-typo="subtitleY" min="-200" max="200" value="0" /><b data-val="subtitleY">0</b></div>
+                </div>
+              </div>
+              <!-- 机号定位已交给素材页「机位素材」拖拽，不再用滑块 -->
+            </div>
+          </div>
+
+          <div class="type-section">
+            <div class="type-section-title">文字加粗</div>
+            <div class="bold-grid">
+              <label class="bold-item"><input type="checkbox" data-bold="titleBold" checked /> <span>标题</span></label>
+              <label class="bold-item"><input type="checkbox" data-bold="subtitleBold" /> <span>副标题</span></label>
+              <label class="bold-item"><input type="checkbox" data-bold="labelBold" /> <span>标签</span></label>
+              <label class="bold-item"><input type="checkbox" data-bold="valueBold" /> <span>值</span></label>
+              <!-- 机号加粗已废弃：机位牌改用「机位素材」 -->
+            </div>
+          </div>
+
+          <div class="type-section">
+            <div class="type-section-title">文字颜色</div>
+            <div class="color-grid">
+              <label class="color-item"><input type="checkbox" data-coloron="titleColor" /> <span>标题</span></label><input type="color" data-color="titleColor" value="#ffffff" disabled />
+              <label class="color-item"><input type="checkbox" data-coloron="subtitleColor" /> <span>副标题</span></label><input type="color" data-color="subtitleColor" value="#ffffff" disabled />
+              <label class="color-item"><input type="checkbox" data-coloron="labelColor" /> <span>标签</span></label><input type="color" data-color="labelColor" value="#ffffff" disabled />
+              <label class="color-item"><input type="checkbox" data-coloron="valueColor" /> <span>值</span></label><input type="color" data-color="valueColor" value="#ffffff" disabled />
+            </div>
+          </div>
+
+
+        </div>
+
+        <div class="card">
+          <h3>基础信息</h3>
+          <div class="form-grid">
+            <div class="field"><label>房间名称</label><input type="text" id="roomName" placeholder="如：电竞豪华包间" /></div>
+            <div class="field"><label>副标题</label><input type="text" id="subtitle" /></div>
+            <div class="field"><label>机位号</label><input type="text" id="machineNo" placeholder="机位素材牌上的文字，如 A-01" /></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>配置行管理</h3>
+          <div class="table-scroll-wrap">
+            <table class="data-table item-table">
+              <thead><tr><th style="width:32%">图标</th><th style="width:24%">标签</th><th>值</th><th style="width:48px"></th></tr></thead>
+              <tbody id="itemRows"></tbody>
+            </table>
+          </div>
+          <div class="card-actions"><button class="btn btn-outline" id="addItem" type="button">+ 添加一行</button></div>
+        </div>
+
+        <div class="card">
+          <h3>输出设置</h3>
+          <div class="checks">
+            <label class="check"><input type="checkbox" data-target="card" checked /> 完整门牌卡</label>
+            <label class="check"><input type="checkbox" data-target="status" /> 房间状态牌</label>
+            <label class="check"><input type="checkbox" data-target="background" /> 背景底图</label>
+            <label class="check"><input type="checkbox" data-target="poster" /> 整屏海报</label>
+          </div>
+          <div class="out-dir">
+            <input type="text" id="outDir" value="doorplate-output" readonly />
+            <button class="btn btn-outline" id="downloadBtn" type="button">下载图片</button>
+          </div>
+          <div class="btn-row" style="margin-top:10px">
+            <button class="btn btn-primary" id="eslInsertBtn" type="button">插入官方模板</button>
+          </div>
+          <p class="hint" id="eslInsertHint">上传到门牌后台「官方模板」库；需先在「设置」里登录。</p>
+        </div>
+        </div>
+      </section>
+
+      <!-- AI 智能生成 -->
+      <section class="config-panel hidden" id="panel-ai">
+        <div class="card">
+          <h3>AI 背景生成</h3>
+          <textarea id="aiPrompt" rows="3" placeholder="描述画面，如：蓝色科技感电竞包间，光影细腻，中间留白放文字"></textarea>
+          <div class="form-grid">
+            <div class="field"><label>画面风格（可自己写）</label>
+              <input type="text" id="aiStyle" list="aiStyleList" placeholder="如：粉色卡通 / 科技感 / 霓虹赛博 / 极简 / 深空星空，也可写「暖色木质包厢」" />
+              <datalist id="aiStyleList">
+                <option value="粉色卡通"></option><option value="科技感"></option><option value="霓虹赛博"></option>
+                <option value="极简"></option><option value="深空星空"></option>
+              </datalist>
+            </div>
+            <div class="field"><label>生成尺寸（按用途）</label>
+              <select id="aiSize">
+                <option value="800x1280">背景图：800×1280</option>
+                <option value="800x438">媒体区图：800×438</option>
+                <option value="">机位图片：留空站位（尺寸待定）</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="field"><label>生成数量</label><input type="number" id="aiCount" value="1" min="1" max="3" /></div>
+            <div class="field"><label>随机种子</label><input type="text" id="aiSeed" placeholder="留空即随机" /></div>
+            <div class="field field-btn"><button class="btn btn-outline" id="aiGenBg" type="button">生成 AI 背景</button></div>
+          </div>
+          <div class="ai-status" id="aiStatus">免费引擎 Pollinations：无需密钥，每 45 秒可生成 1 张。</div>
+          <div class="ai-results" id="aiResults"></div>
+        </div>
+
+        <div class="card">
+          <h3>生成引擎（免费）</h3>
+          <div class="form-grid">
+            <div class="field"><label>模型</label>
+              <select id="aiModel">
+                <option value="flux">flux · 质量优先</option>
+                <option value="turbo">turbo · 速度优先</option>
+              </select>
+            </div>
+            <div class="field"><label>当前额度</label><span class="ai-quota" id="aiQuota">可立即生成</span></div>
+          </div>
+          <p class="hint">接口 image.pollinations.ai，免密钥、免登录。同一网络每 45 秒限 1 张，超出会自动排队重试。提示词按「主体 / 光线 / 材质 / 色调 / 构图 / 画质与负面」六段固定拼装，只换风格与描述，所以同风格出图稳定；「画面风格」可直接输入任意词（科技感 / 霓虹赛博 / 极简 / 深空星空会套内置配色，其他词按自定义风格并入主体）；每张结果下方显示 seed，填回「随机种子」即可复现。</p>
+        </div>
+      </section>
+
+      <!-- 图片合成 -->
+      <section class="config-panel hidden" id="panel-compose">
+        <div class="card">
+          <h3>图片合成</h3>
+          <p class="hint">从素材库多选图片，按布局合成为一张底图，再回到「本地制作」叠加文字。</p>
+          <div class="compose-grid" id="composeGrid">
+            <label class="compose-add"><input type="file" id="composePick" accept="image/*" multiple hidden /><span>+ 选择图片</span></label>
+          </div>
+          <div class="card-actions"><button class="btn btn-outline" id="composeRun" type="button">合成底图</button></div>
+        </div>
+      </section>
+
+      <!-- 工具：图片尺寸调整 -->
+      <section class="config-panel hidden" id="panel-resize">
+        <div class="card">
+          <h3>图片尺寸调整</h3>
+          <p class="hint">上传一张图片，自动生成两种规格：大图 800×1280 JPG（96dpi，居中裁剪填满）；小图 400×640 PNG（等比缩小）。</p>
+          <label class="upload-drop" id="resizeDrop">
+            <input type="file" id="resizeFile" accept="image/*" hidden />
+            <span class="upload-drop-icon">+</span>
+            <span>点击选择图片，或将图片拖到此处</span>
+          </label>
+          <div class="tool-source" id="resizeSource" hidden>
+            <img id="resizeSrcImg" alt="原图预览" />
+            <div class="tool-source-meta">
+              <div id="resizeSrcName" class="tool-fname"></div>
+              <div id="resizeSrcDim" class="tool-info"></div>
+            </div>
+          </div>
+          <div class="card-actions tool-actions" id="resizeActions" hidden>
+            <button class="btn btn-primary" id="downloadBig" type="button">下载大图 JPG（800×1280 / 96dpi）</button>
+            <button class="btn btn-outline" id="downloadSmall" type="button">下载小图 PNG（400×640）</button>
+            <span id="resizeStatus" class="tool-info"></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 工具：图片去水印 -->
+      <section class="config-panel hidden" id="panel-watermark">
+        <div class="card">
+          <h3>图片去水印</h3>
+          <p class="hint">上传图片后，在下方用「涂抹」或「框选」标记水印区域，再点「去除水印」。支持撤销标记、重置与下载 PNG。</p>
+          <label class="upload-drop" id="wmDrop">
+            <input type="file" id="wmFile" accept="image/*" hidden />
+            <span class="upload-drop-icon">+</span>
+            <span>点击选择图片，或将图片拖到此处</span>
+          </label>
+          <div id="wmSource" hidden>
+            <div class="wm-meta">
+              <span id="wmName" class="tool-fname"></span>
+              <span id="wmDim" class="tool-info"></span>
+            </div>
+            <div class="wm-toolbar">
+              <div class="wm-mode" role="group">
+                <button type="button" class="wm-mode-btn active" data-mode="brush">涂抹</button>
+                <button type="button" class="wm-mode-btn" data-mode="rect">框选</button>
+              </div>
+              <label class="wm-brush" id="wmBrushWrap">笔刷 <input type="range" id="wmBrushSize" min="4" max="80" value="24" /><b id="wmBrushVal">24</b></label>
+              <button type="button" class="btn btn-ghost btn-sm" id="wmUndo">撤销</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="wmClear">清除标记</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="wmReset">重置原图</button>
+            </div>
+            <div class="wm-canvas-wrap">
+              <canvas id="wmCanvas"></canvas>
+              <div class="wm-empty" id="wmEmpty">标记区域会以红色高亮显示</div>
+            </div>
+            <div class="card-actions tool-actions">
+              <button class="btn btn-primary" id="wmRun" type="button">去除水印</button>
+              <button class="btn btn-outline" id="wmDownload" type="button" disabled>下载 PNG</button>
+              <span id="wmStatus" class="tool-info"></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 工具：视频格式转换 -->
+      <section class="config-panel hidden" id="panel-video">
+        <div class="card">
+          <h3>视频格式转换</h3>
+          <p class="hint">上传视频，转换为 H.264 编码的 MP4（AAC 音频），并自动控制在 10MB 以内，可直接用于网页播放。</p>
+          <label class="upload-drop" id="videoDrop">
+            <input type="file" id="videoFile" accept="video/*" hidden />
+            <span class="upload-drop-icon">+</span>
+            <span>点击选择视频，或将视频拖到此处</span>
+          </label>
+          <div class="tool-source" id="videoSource" hidden>
+            <video id="videoSrcEl" muted playsinline></video>
+            <div class="tool-source-meta">
+              <div id="videoSrcName" class="tool-fname"></div>
+              <div id="videoSrcDim" class="tool-info"></div>
+            </div>
+          </div>
+          <div class="progress-wrap" id="videoProgressWrap" hidden>
+            <div class="progress-bar"><div class="progress-fill" id="videoProgressFill"></div></div>
+            <div id="videoProgressText" class="tool-info">准备中…</div>
+          </div>
+          <div class="card-actions tool-actions">
+            <button class="btn btn-primary" id="videoRun" type="button" disabled>开始转换</button>
+            <button class="btn btn-outline" id="videoDownload" type="button" hidden>下载 MP4</button>
+            <span id="videoStatus" class="tool-info"></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 素材管理：背景图库 -->
+      <section class="config-panel hidden" id="panel-library">
+        <div class="panel-tabs" id="libTabs"></div>
+        <div class="panel-scroll">
+          <div class="lib-pane" id="libPaneIcon">
+            <p class="hint">点击图标应用到第一行配置（也可在配置行里单独更换）。</p>
+            <div class="icon-lib-grid" id="iconLibGrid"></div>
+          </div>
+          <div class="lib-pane" id="libPaneBg">
+            <p class="hint">纯背景图（无文字），800×1280。可上传本地图片或删除素材；点击「用作门牌背景」应用到门牌。</p>
+            <div class="bg-lib-toolbar">
+              <button type="button" id="bgUploadBtn" class="btn-primary">上传背景图</button>
+              <input type="file" id="bgUploadFile" accept="image/*" hidden />
+            </div>
+            <div class="bg-lib-grid" id="bgLibGrid"></div>
+          </div>
+          <div class="lib-pane" id="libPaneLine">
+            <p class="hint">点击样式可替换门牌标题下的分隔线；也可以把线条直接拖到右侧画布上，松手就落在该位置（可拖动、可左右拉长，选中后按 Delete 删除）。</p>
+            <div class="line-lib-grid" id="lineLibGrid"></div>
+          </div>
+          <div class="lib-pane" id="libPaneTexture">
+            <p class="hint">只叠加底纹，不会改变背景颜色；深色背景自动用浅色线条，浅色背景用深色线条。</p>
+            <div class="texture-lib-grid" id="textureLibGrid"></div>
+          </div>
+          <div class="lib-pane" id="libPaneBooth">
+            <p class="hint">把机位牌拖到画布上任意位置（点击则放到默认位置）；四角拖拽可放大缩小，点下方色点改颜色，选中后按 Delete 删除。牌上的文字跟随「基础信息」里的机位号。</p>
+            <div class="booth-lib-grid" id="boothLibGrid"></div>
+            <div class="booth-color-box">
+              <span class="booth-color-title">机位牌颜色（先选中画布上的机位牌）</span>
+              <div class="swatch-palette" id="boothColorBar"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 面板宽度拖拽手柄 -->
+      <div class="panel-resizer" id="panelResizer" title="拖动调整左侧面板宽度"></div>
+
+      <!-- 预览 -->
+      <section class="preview-panel">
+        <span class="mode-tag" id="modeTag">当前模式：本地制作</span>
+        <div class="preview-head">
+          <h3>实时预览</h3>
+          <div class="preview-tools">
+            <label class="zoom-ctrl">缩放 <input type="range" id="previewZoom" min="20" max="160" value="45" /><b id="previewZoomVal">45%</b></label>
+            <button class="btn btn-outline btn-sm" id="resetOffset" type="button">重置位置</button>
+          </div>
+        </div>
+        <p class="edit-tip">提示：直接拖动元素调整位置，双击文字可直接改内容。</p>
+        <div class="stage" id="stage">
+          <div class="preview-host" id="previewHost"></div>
+        </div>
+        <div class="result">
+          <h4>生成结果 / 日志反馈</h4>
+          <div id="log" class="log">调整参数后将自动渲染，当前为本地制作模式。</div>
+        </div>
+      </section>
+    </div>
+
+    <footer class="statusbar">
+      <div class="statusbar-left">
+        <span class="status-dot"></span>
+        <span id="statusMode">本地制作</span>
+      </div>
+      <div class="statusbar-center">
+        <button class="status-arrow" type="button" id="statusPrev" title="上一页">‹</button>
+        <span id="statusPage">800 × 1280</span>
+        <button class="status-arrow" type="button" id="statusNext" title="下一页">›</button>
+      </div>
+      <div class="statusbar-right">
+        <span id="statusLayout">布局：媒体上配置</span>
+        <span class="statusbar-divider"></span>
+        <span>缩放 <b id="statusZoom">45%</b></span>
+      </div>
+    </footer>
+  </main>
+
+  <script type="module" src="js/app.js?v=20261122aa"></script>
+
+  <!-- 布局选择界面（缩略图画廊） -->
+  <div id="layoutModal" class="modal-mask" hidden>
+    <div class="modal layout-modal">
+      <div class="modal-head">
+        <h3>选择布局</h3>
+        <button type="button" id="layoutClose" class="modal-close" title="关闭">×</button>
+      </div>
+      <p class="modal-sub">点击卡片切换门牌布局，缩略图为当前内容在各布局下的真实效果</p>
+      <div class="layout-grid" id="layoutGrid"></div>
+    </div>
+  </div>
+  <!-- 背景图选择弹窗 -->
+  <div id="bgImageModal" class="modal-mask" hidden>
+    <div class="modal layout-modal">
+      <div class="modal-head">
+        <h3>选择背景图</h3>
+        <button type="button" id="bgImageClose" class="modal-close" title="关闭">×</button>
+      </div>
+      <p class="modal-sub">从素材库选择一张纯背景图作为门牌背景（无文字）</p>
+      <div class="layout-grid" id="bgImageGrid"></div>
+    </div>
+  </div>
+</body>
+</html>

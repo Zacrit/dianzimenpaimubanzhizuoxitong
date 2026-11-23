@@ -1,0 +1,107 @@
+// 背景图素材库：网吧/电竞主题，纯背景（无文字），800×1280
+// 内置 + 用户上传（localStorage 持久化），支持删除。纯前端无后端。
+// file：内置为相对 web 根路径；用户上传为 dataURL。dark 标记背景深浅，决定正文文字明暗。
+const BUILTIN = [
+  { id: 'cyber-hall', name: '电竞馆', file: 'assets/backgrounds/cyber-hall.jpg', dark: true, builtin: true },
+  { id: 'neon-frame', name: '霓虹边框', file: 'assets/backgrounds/neon-frame.jpg', dark: true, builtin: true },
+  { id: 'neon-cyan', name: '青蓝光轨', file: 'assets/backgrounds/neon-cyan.jpg', dark: true, builtin: true },
+  { id: 'neon-pink', name: '紫粉霓虹', file: 'assets/backgrounds/neon-pink.jpg', dark: true, builtin: true },
+  { id: 'neon-gold', name: '蓝金光轨', file: 'assets/backgrounds/neon-gold.jpg', dark: true, builtin: true },
+  { id: 'yellow', name: '明黄休闲', file: 'assets/backgrounds/yellow.jpg', dark: false, builtin: true },
+  { id: 'blue-cafe', name: '蓝色网吧', file: 'assets/backgrounds/blue-cafe.jpg', dark: true, builtin: true },
+  { id: 'cyan-trail', name: '青色光轨', file: 'assets/backgrounds/cyan-trail.jpg', dark: true, builtin: true },
+  { id: 'grid-gold', name: '黑金战士', file: 'assets/backgrounds/grid-gold.jpg', dark: true, builtin: true },
+  { id: 'grid-cyan', name: '青蓝战士', file: 'assets/backgrounds/grid-cyan.jpg', dark: true, builtin: true },
+  { id: 'grid-fire', name: '赤焰战士', file: 'assets/backgrounds/grid-fire.jpg', dark: true, builtin: true },
+  { id: 'cartoon-pink-deck', name: '粉色露台', file: 'assets/backgrounds/cartoon-pink-deck.jpg', dark: false, builtin: true },
+  { id: 'cartoon-pink-blank', name: '粉色留白', file: 'assets/backgrounds/cartoon-pink-blank.jpg', dark: false, builtin: true }
+]
+
+const LS_CUSTOM = 'bp_custom_backgrounds'
+const LS_REMOVED = 'bp_removed_backgrounds'
+
+function readLS(key, def) {
+  try {
+    const v = JSON.parse(localStorage.getItem(key))
+    return Array.isArray(v) ? v : def
+  } catch (e) { return def }
+}
+function writeLS(key, val) {
+  try { localStorage.setItem(key, JSON.stringify(val)) } catch (e) { console.warn('素材库存储失败（可能超出容量）', e) }
+}
+
+// 当前完整素材库 = 内置（未被删除）+ 用户上传
+export function getBackgrounds() {
+  const removed = readLS(LS_REMOVED, [])
+  const custom = readLS(LS_CUSTOM, [])
+  return [...BUILTIN.filter((b) => !removed.includes(b.id)), ...custom]
+}
+
+export function findBackground(id) {
+  return getBackgrounds().find((b) => b.id === id) || null
+}
+
+export function findBackgroundByFile(file) {
+  return getBackgrounds().find((b) => b.file === file) || null
+}
+
+export function addCustomBackground(bg) {
+  const custom = readLS(LS_CUSTOM, [])
+  custom.push(bg)
+  writeLS(LS_CUSTOM, custom)
+}
+
+// 删除：内置图记录 id 进黑名单，自定义图从列表移除
+export function removeBackground(id) {
+  const custom = readLS(LS_CUSTOM, [])
+  if (custom.some((b) => b.id === id)) {
+    writeLS(LS_CUSTOM, custom.filter((b) => b.id !== id))
+    return
+  }
+  const removed = readLS(LS_REMOVED, [])
+  if (!removed.includes(id)) {
+    removed.push(id)
+    writeLS(LS_REMOVED, removed)
+  }
+}
+
+// 恢复默认（清空上传与删除记录）
+export function resetBackgrounds() {
+  writeLS(LS_CUSTOM, [])
+  writeLS(LS_REMOVED, [])
+}
+
+/* ============ 上传图片处理：压缩到 800×1280 + 判断深浅 ============ */
+export function processBackgroundImage(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onerror = () => reject(new Error('读取文件失败'))
+    reader.onload = () => {
+      const img = new Image()
+      img.onerror = () => reject(new Error('图片解析失败'))
+      img.onload = () => {
+        const W = 800, H = 1280
+        const scale = Math.max(W / img.width, H / img.height)
+        const sw = W / scale, sh = H / scale
+        const sx = (img.width - sw) / 2, sy = (img.height - sh) / 2
+        const cv = document.createElement('canvas')
+        cv.width = W; cv.height = H
+        const ctx = cv.getContext('2d')
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, W, H)
+        // 计算平均亮度判断深浅（采样缩小图）
+        const thumb = document.createElement('canvas')
+        thumb.width = thumb.height = 40
+        const tctx = thumb.getContext('2d')
+        tctx.drawImage(cv, 0, 0, 40, 40)
+        const d = tctx.getImageData(0, 0, 40, 40).data
+        let sum = 0
+        for (let i = 0; i < d.length; i += 4) sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]
+        const lum = sum / (d.length / 4)
+        const dataUrl = cv.toDataURL('image/jpeg', 0.85)
+        resolve({ dataUrl, dark: lum < 140 })
+      }
+      img.src = reader.result
+    }
+    reader.readAsDataURL(file)
+  })
+}

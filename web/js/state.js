@@ -1,0 +1,92 @@
+// 默认配置（网吧电竞场景）
+export const DEFAULT_CONFIG = {
+    roomName: '电竞豪华包间',
+    subtitle: '专业配置 · 畅快竞技',
+    machineNo: 'A-01',
+    themeId: 'tech-blue',
+    themeOverrides: {},
+    // 布局模板：classic 经典上下 | media-top 顶部媒体 | media-bg 全屏背景 | compact 紧凑信息 | tech-card 科技卡片 | media-card 上媒体下配置
+    layout: 'media-card',
+    // 顶部/背景媒体：type image|video，src 原始数据，cover 用于渲染的封面图；width/height/x/y 用于 media-card 布局的媒体区
+    media: { type: null, src: null, cover: null, width: 800, height: 438, x: 0, y: 0, fit: 'contain' },
+    // 背景：渐变或纯色，可叠加科技网格；tech-card 布局始终使用，其他布局需启用自定义背景
+    background: {
+        enabled: false,
+        mode: 'gradient', // gradient 渐变 | solid 纯色 | image 背景图
+        from: '#0a1428',
+        to: '#173056',
+        angle: 160,
+        solid: '#0c1830',
+        image: '', // 背景图路径（素材库或上传），mode 为 image 时使用
+        grid: 'none' // 纹理底纹（素材页「纹理素材」选择）：none | fine | coarse | dots | lines
+    },
+    // 从素材页拖动到画布上的装饰线：{ id, style: accent|solid|thick|dashed, x, y, w }
+    decoLines: [],
+    // 从素材页「机位素材」拖到画布上的机位牌：{ id, style: pill|round|square|tag|neon, text, color, x, y, w }
+    booths: [],
+    typography: {
+        fontFamily: 'SimHei',
+        titleSize: 46,
+        subtitleSize: 17,
+        labelSize: 16,
+        valueSize: 17,
+        iconSize: 48,
+        titleColor: '',
+        subtitleColor: '',
+        labelColor: '',
+        valueColor: '',
+        hPadding: 60,
+        vOffset: 0,
+        lineGap: 16,
+        // 各元素类型的整体偏移（批量微调，默认 0）
+        titleX: 0, titleY: 0,
+        subtitleX: 0, subtitleY: 0,
+        iconX: 0, iconY: 25,
+        labelX: 0, labelY: 0,
+        valueX: 0, valueY: 0,
+        machineX: 0, machineY: 0,
+        // 机号标识样式与颜色：solid 实心色块 | outline 描边 | pill 浅色胶囊 | underline 下划线标签
+        machineStyle: 'solid',
+        machineColor: '#e53e3e'
+    },
+    items: [
+        { icon: 'cpu', label: 'CPU', value: 'AMD 7800X', customIcon: null, offsets: defaultOffsets() },
+        { icon: 'gpu', label: '显卡', value: 'RTX 5070', customIcon: null, offsets: defaultOffsets() },
+        { icon: 'ram', label: '内存', value: '32GB DDR5', customIcon: null, offsets: defaultOffsets() },
+        { icon: 'monitor', label: '显示器', value: '2K 400Hz', customIcon: null, offsets: defaultOffsets() },
+        { icon: 'keyboard', label: '键盘', value: '机械键盘', customIcon: null, offsets: defaultOffsets() },
+        { icon: 'headset', label: '耳机', value: '游戏耳机', customIcon: null, offsets: defaultOffsets() },
+        { icon: 'mouse', label: '鼠标', value: '电竞鼠标', customIcon: null, offsets: defaultOffsets() }
+    ]
+}
+
+// 单个元素（图标/标签/值）的独立偏移，拖拽时只移动该元素
+export function defaultOffsets() {
+    return {
+        icon: { x: 0, y: 0 },
+        label: { x: 0, y: 0 },
+        value: { x: 0, y: 0 }
+    }
+}
+
+// 场景（网吧电竞为首位、默认）
+export const SCENES = [
+    { id: 'esports', name: '网吧电竞' },
+    { id: 'dining', name: '餐饮包厢' },
+    { id: 'hotel', name: '酒店客房' },
+    { id: 'fixed', name: '固定门牌' }
+]
+
+// 制作模式
+export const MODES = [
+    { id: 'local', name: '本地制作' },
+    { id: 'ai', name: 'AI智能生成' },
+    { id: 'compose', name: '图片合成' }
+]
+
+// 状态语义
+export const STATUS_SEMANTICS = [
+    { id: 'idle', name: '空闲', color: '#22c55e' },
+    { id: 'using', name: '使用中', color: '#2b7de9' },
+    { id: 'booked', name: '已预约', color: '#f59e0b' }
+]

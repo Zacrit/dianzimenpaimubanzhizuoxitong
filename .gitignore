@@ -1,0 +1,25 @@
+# 依赖
+node_modules/
+
+# 构建产物 / 安装包
+dist/
+build/
+output/
+*.exe
+*.asar
+
+# 本地私有配置（可能含密钥）
+.npmrc
+.env
+.env.*
+
+# 日志与临时文件
+*.log
+*.tmp
+*.bak
+Thumbs.db
+.DS_Store
+
+# 编辑器
+.vscode/
+.idea/

@@ -1,0 +1,4 @@
+allowBuilds:
+  ffmpeg-static: true
+  electron: true
+  electron-winstaller: false

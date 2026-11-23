@@ -1,0 +1,13 @@
+{
+  "roomName": "包间名称",
+  "subtitle": "subtitle",
+  "machineNo": "01",
+  "themeId": "cyber-red",
+  "size": "panel",
+  "themeOverrides": {},
+  "items": [
+    { "icon": "cpu", "label": "CPU", "value": "v1" },
+    { "icon": "gpu", "label": "显卡", "value": "v2" },
+    { "icon": "ram", "label": "内存", "value": "v3" }
+  ]
+}
