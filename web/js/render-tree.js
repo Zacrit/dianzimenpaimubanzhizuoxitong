@@ -2,6 +2,7 @@ import { el, CARD_WIDTH, CARD_HEIGHT } from './el.js'
 import { resolveTheme } from './themes.js'
 import { hardwareIcon } from './hardware-icons.js'
 import { resolveTypography, pickColor } from './typography.js'
+import { hexA } from './utils.js?v=20261122ab'
 
 const translate = (x, y) => `translate(${x || 0}px, ${y || 0}px)`
 
@@ -23,16 +24,6 @@ function rowOffsets(item) {
 
 // 标签列固定宽度，保证后面的值列从同一 x 起始（左对齐）
 const LABEL_COL_WIDTH = 72
-
-// hex 转 rgba，用于半透明边框/分隔线
-function hexA(hex, alpha) {
-  let h = String(hex || '').replace('#', '')
-  if (h.length === 3) h = h.split('').map((c) => c + c).join('')
-  const n = parseInt(h, 16)
-  if (!Number.isFinite(n)) return `rgba(43,125,233,${alpha})`
-  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`
-}
-
 // 背景：纯色用 backgroundColor；渐变/网格用 backgroundImage（satori 不接受裸色作 backgroundImage）
 function buildBackground(bg) {
   const gridLayers = bg.grid ? [
@@ -259,6 +250,15 @@ function buildMachineBadge(typo, text) {
   }, text)
 }
 
+/**
+ * 配置区主体：标题、副标题、若干「图标 + 标签 + 值」行与分隔线。
+ * @param {object} theme 解析后的配色
+ * @param {object} typo 解析后的排版参数
+ * @param {object} config 运行时配置
+ * @param {string} textColor 正文颜色（由背景深浅决定）
+ * @param {{compact?: boolean}} [opts] compact=紧凑模式（媒体卡片用）
+ * @returns {object[]} 节点数组
+ */
 function buildConfigBody(theme, typo, config, textColor, opts = {}) {
   const onMedia = !!opts.onMedia
   return el(

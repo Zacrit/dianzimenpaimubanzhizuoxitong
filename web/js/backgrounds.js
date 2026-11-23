@@ -31,6 +31,10 @@ function writeLS(key, val) {
 }
 
 // 当前完整素材库 = 内置（未被删除）+ 用户上传
+/**
+ * 当前可用背景图 = 内置（未被删除）+ 用户上传（localStorage 持久化）。
+ * @returns {Array<{id: string, name: string, file: string, dark: boolean, builtin?: boolean}>}
+ */
 export function getBackgrounds() {
   const removed = readLS(LS_REMOVED, [])
   const custom = readLS(LS_CUSTOM, [])
@@ -45,6 +49,11 @@ export function findBackgroundByFile(file) {
   return getBackgrounds().find((b) => b.file === file) || null
 }
 
+/**
+ * 保存用户上传的背景图到本地库。
+ * 大图会先压缩（见 processBackgroundImage），避免 localStorage 超限。
+ * @param {{id: string, name: string, file: string, dark: boolean}} bg 背景图记录
+ */
 export function addCustomBackground(bg) {
   const custom = readLS(LS_CUSTOM, [])
   custom.push(bg)
@@ -52,6 +61,11 @@ export function addCustomBackground(bg) {
 }
 
 // 删除：内置图记录 id 进黑名单，自定义图从列表移除
+/**
+ * 从素材库移除一张背景图。
+ * 内置图只记「已删除」标记，用户图直接删记录，两者都立即生效。
+ * @param {string} id 背景图 id
+ */
 export function removeBackground(id) {
   const custom = readLS(LS_CUSTOM, [])
   if (custom.some((b) => b.id === id)) {

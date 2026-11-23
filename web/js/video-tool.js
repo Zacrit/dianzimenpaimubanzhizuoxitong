@@ -1,12 +1,12 @@
 // 视频格式转换：mp4box 解封装 + WebCodecs 重编码 H.264/AAC + mp4-muxer 封装（纯前端）
 import { createFile, DataStream, Muxer, ArrayBufferTarget } from '../vendor/mp4lib.bundle.js'
+import { downloadBlob, baseName, sleep } from './utils.js?v=20261122ab'
 
 const MAX_BYTES = 10 * 1024 * 1024
 const AUDIO_BITRATE = 96_000
 const OVERHEAD = 0.9
 const MIN_VIDEO_BITRATE = 100_000
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 // 解封装：收集视频/音频轨道的 samples
 async function demux(file) {
@@ -211,21 +211,6 @@ export async function convertVideo(file, onProgress = () => {}) {
   onProgress(1, '封装完成')
   return new Blob([buffer], { type: 'video/mp4' })
 }
-
-function downloadBlob(blob, filename) {
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(blob)
-  a.download = filename
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(a.href), 1500)
-}
-
-function baseName(name) {
-  return (name || 'video').replace(/\.[^.]+$/, '')
-}
-
 export function setupVideoTool() {
   const fileInput = document.getElementById('videoFile')
   const drop = document.getElementById('videoDrop')

@@ -25,6 +25,14 @@ export async function loadFonts() {
 export const FONT_FAMILY_NAME = FONT_FAMILY
 
 // 构造 satori 可渲染的类 React 节点
+/**
+ * 构造 satori 可渲染的类 React 节点；children 自动摊平并过滤 null/false，
+ * 这样上层拼节点树时可以直接写条件渲染。
+ * @param {string} type 标签名（div / img / span 等）
+ * @param {object} [props={}] 属性与样式
+ * @param {...any} children 子节点
+ * @returns {{type: string, props: object}}
+ */
 export function el(type, props = {}, ...children) {
   const flat = children
     .flat(Infinity)

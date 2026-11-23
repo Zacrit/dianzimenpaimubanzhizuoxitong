@@ -445,6 +445,12 @@ export function buildPosterTree(config) {
   )
 }
 
+/**
+ * 渲染整屏科技风海报：satori 生成 SVG → sharp 转 PNG。
+ * 与 web 端共用同一份配置结构，只是输出通道不同（Node 侧用 satori，浏览器侧用 Fabric）。
+ * @param {object} config 门牌配置
+ * @returns {Promise<Buffer>} PNG 二进制
+ */
 export async function renderPoster(config) {
   await hydrateCustomIcons(config)
   const svg = await satori(buildPosterTree(config), {

@@ -194,6 +194,12 @@ export function buildBackgroundTree(cfg, topDataUrl = null) {
   )
 }
 
+/**
+ * 渲染纯背景图（不带文字），供素材库/预览使用。
+ * @param {object} cfg 背景相关配置
+ * @param {string | null} [topDataUrl=null] 顶部媒体区图片
+ * @returns {Promise<Buffer>} PNG 二进制
+ */
 export async function renderBackground(cfg, topDataUrl = null) {
   await hydrateCustomIcons(cfg)
   const tree = buildBackgroundTree(cfg, topDataUrl)

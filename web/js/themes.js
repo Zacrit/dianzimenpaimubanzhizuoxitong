@@ -1,4 +1,6 @@
 // 多风格配色主题。每套主题描述背景图、完整卡与座位图所需的颜色。
+import { mixHex } from './utils.js?v=20261122ab'
+
 export const THEMES = [
   {
     id: 'tech-blue',
@@ -98,17 +100,6 @@ export const DEFAULT_THEME_ID = 'tech-blue'
 export function getTheme(id) {
   return THEMES.find((t) => t.id === id) || THEMES.find((t) => t.id === DEFAULT_THEME_ID)
 }
-
-// 颜色混合：把 hex 往 target 方向按 ratio 靠拢
-function mixHex(hex, target, ratio) {
-  let h = String(hex || '').replace('#', '')
-  if (h.length === 3) h = h.split('').map((c) => c + c).join('')
-  if (h.length !== 6) return hex
-  const rgb = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16))
-  const out = rgb.map((v, i) => Math.round(v * (1 - ratio) + target[i] * ratio))
-  return '#' + out.map((v) => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('')
-}
-
 // 支持传入主题 id 或主题对象，并合并 overrides（自定义颜色）
 export function resolveTheme(input, overrides = {}) {
   const base = typeof input === 'string' || input == null

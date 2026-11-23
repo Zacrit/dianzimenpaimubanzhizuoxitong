@@ -23,3 +23,8 @@ Thumbs.db
 # 编辑器
 .vscode/
 .idea/
+
+# 凭据 / 令牌（防止误提交）
+*credentials*
+*credential*
+*.token

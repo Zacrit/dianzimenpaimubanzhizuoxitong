@@ -1,29 +1,15 @@
 // 图片去水印工具（纯前端 Canvas 实现）
 // 交互：涂抹 / 框选标记水印 → BFS 邻域扩散填充 → 下载 PNG
+import { loadImage, baseName } from './utils.js?v=20261122ab'
+
 const MAX_EDGE = 2400
 const MASK_COLOR = 'rgba(255, 64, 64, 0.45)'
-
-function loadImage(file) {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file)
-    const img = new Image()
-    img.onload = () => { URL.revokeObjectURL(url); resolve(img) }
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('图片加载失败')) }
-    img.src = url
-  })
-}
-
 function fitSize(iw, ih) {
   const m = Math.max(iw, ih)
   if (m <= MAX_EDGE) return { w: iw, h: ih }
   const k = MAX_EDGE / m
   return { w: Math.round(iw * k), h: Math.round(ih * k) }
 }
-
-function baseName(name) {
-  return (name || 'image').replace(/\.[^.]+$/, '')
-}
-
 // BFS 邻域扩散填充：mask=1 的像素被周围已知像素逐步填充
 function inpaintRegion(baseCtx, mask, W, H) {
   const imgData = baseCtx.getImageData(0, 0, W, H)

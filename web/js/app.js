@@ -4,13 +4,14 @@ import { THEMES, resolveTheme } from './themes.js'
 import { HARDWARE_ICONS, hardwareIconSvg } from './hardware-icons.js'
 import { openIconLibrary } from './icon-library.js'
 import { DEFAULT_CONFIG, SCENES, MODES, STATUS_SEMANTICS, defaultOffsets } from './state.js'
-import { createFabricEditor, renderLayoutThumb, texturePreviewDataUrl } from './fabric-editor.js?v=20261122aa'
+import { createFabricEditor, renderLayoutThumb, texturePreviewDataUrl } from './fabric-editor.js?v=20261122ab'
 import { getBackgrounds, findBackgroundByFile, addCustomBackground, removeBackground, processBackgroundImage } from './backgrounds.js'
 import { setupImageTool } from './image-tool.js'
 import { setupWatermarkTool } from './watermark-tool.js'
 import { setupVideoTool } from './video-tool.js'
 import { buildChildList, buildTemplatePayload, pushOfficialTemplate, exportTemplateImages, uploadImage } from './esl-template.js'
-import { generateImage, waitMs } from './pollinations.js?v=20261122aa'
+import { generateImage, waitMs } from './pollinations.js?v=20261122ab'
+import { escapeHtml as escHtml, normalizeHex as toHex, readFileAsDataURL as readAsDataURL, downloadDataUrl } from './utils.js?v=20261122ab'
 
 // 深拷贝默认配置作为运行时状态
 const config = structuredClone(DEFAULT_CONFIG)
@@ -289,16 +290,6 @@ $('#openLayoutBtn').addEventListener('click', openLayoutModal)
 $('#layoutClose').addEventListener('click', closeLayoutModal)
 $('#layoutModal').addEventListener('click', (e) => { if (e.target.id === 'layoutModal') closeLayoutModal() })
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#layoutModal').hidden) closeLayoutModal() })
-
-function readAsDataURL(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(reader.result)
-    reader.onerror = () => reject(new Error('文件读取失败'))
-    reader.readAsDataURL(file)
-  })
-}
-
 // 从视频抽取一帧作为封面
 function captureVideoCover(file) {
   return new Promise((resolve, reject) => {
@@ -453,6 +444,11 @@ function updateBgImagePreview() {
   }
 }
 
+/**
+ * 把素材库里的图片设为门牌背景。
+ * 会同时同步背景面板的选中态（单选框、开关、控件显隐），保证界面与 config 一致。
+ * @param {string} file 背景图相对路径（assets/backgrounds/xxx.jpg）
+ */
 function applyBackgroundImage(file) {
   config.background.enabled = true
   config.background.mode = 'image'
@@ -612,19 +608,6 @@ const SWATCH_ITEMS = [
   { key: 'accent', label: '亮色（副标题/分隔线/描边）' }
 ]
 let pendingSwatchKey = null
-
-function toHex(color) {
-  const c = String(color || '').trim()
-  if (/^#[0-9a-fA-F]{6}$/.test(c)) return c
-  if (/^#[0-9a-fA-F]{3}$/.test(c)) return '#' + c.slice(1).split('').map((x) => x + x).join('')
-  const m = c.match(/rgba?\(([^)]+)\)/)
-  if (m) {
-    const rgb = m[1].split(',').map((n) => parseInt(n, 10))
-    return '#' + rgb.map((n) => Math.max(0, Math.min(255, n || 0)).toString(16).padStart(2, '0')).join('')
-  }
-  return '#2b7de9'
-}
-
 function updateThemeItems() {
   const bar = document.getElementById('themeSwatches')
   if (!bar) return
@@ -938,12 +921,19 @@ function scheduleRender() {
 }
 
 // 不受当前模式限制的立即渲染（AI 生成结果要在「AI 智能生成」页里也能上画布）
+/**
+ * 立即重绘一次预览（跳过去抖），用于导出前、切换布局后这类不能等下一帧的场景。
+ */
 function renderNow() {
   if (renderTimer) clearTimeout(renderTimer)
   renderTimer = null
   doRender()
 }
 
+/**
+ * 真正的重绘：把 config 交给 fabric-editor 重建整棵树，并回写画布缩放。
+ * @returns {Promise<void>}
+ */
 async function doRender() {
   try {
     await fabricEditor.render(config)
@@ -1092,6 +1082,12 @@ function aiField(sel, fallback) {
   return el && el.value != null ? el.value : fallback
 }
 
+/**
+ * 把「画面风格」输入映射到一套提示词配方。
+ * 命中内置风格正则 → 用该风格配方；未命中 → 结构沿用科技感，把用户原话作为风格补充。
+ * @param {string} raw 用户在 #aiStyle 输入框里填的内容（可空）
+ * @returns {{base: string, recipe: object, custom: string}} base=命中的风格名或 '自定义'
+ */
 function pickStyleRecipe(raw) {
   const s = String(raw || '').trim()
   if (!s) return { base: '科技感', recipe: AI_STYLE_RECIPES['科技感'], custom: '' }
@@ -1102,6 +1098,11 @@ function pickStyleRecipe(raw) {
 }
 
 // 生成尺寸选项同时决定“出图后用在哪”：bg 背景图 / media 媒体区图 / 空值=机位图片（站位待定）
+/**
+ * 读取尺寸选项，同时决定「出图后用在哪」。
+ * 800×1280 → 背景图；800×438 等横图 → 媒体区图；留空 → 机位图片（尺寸未定，仅站位）。
+ * @returns {{target: 'bg'|'media'|'booth', width: number, height: number}}
+ */
 function aiSizeTarget() {
   const raw = String(aiField('#aiSize', '') || '').trim()
   if (!raw) return { target: 'booth', width: 0, height: 0 }
@@ -1112,6 +1113,11 @@ function aiSizeTarget() {
   return { target: w >= h ? 'media' : 'bg', width: w, height: h }
 }
 
+/**
+ * 拼装六段式生图提示词：Subject / Lighting / Materials / Color palette / Composition / Render quality。
+ * 卡通风等非写实风格会在配方里覆盖 Composition 与 Render quality（写实模板的景深/胶片颗粒会把卡通拉成 3D 玩偶）。
+ * @returns {string} 可直接拼进 Pollinations URL 的英文提示词
+ */
 function buildAiPrompt() {
   const picked = pickStyleRecipe(aiField('#aiStyle', ''))
   const r = picked.recipe
@@ -1239,14 +1245,12 @@ function applyAiMedia(dataUrl) {
   syncMediaControls()
   refreshLayoutThumbs()
 }
-
-function downloadDataUrl(dataUrl, name) {
-  const a = document.createElement('a')
-  a.href = dataUrl
-  a.download = name
-  a.click()
-}
-
+/**
+ * 把一张出图结果挂到结果列表，供用户二次选用。
+ * @param {string} dataUrl 图片 dataURL
+ * @param {number} seed 实际使用的随机种子（同 prompt + 同 seed 可复现）
+ * @param {'bg'|'media'|'booth'} target 该图的用途，决定按钮文案与落图位置
+ */
 function addAiResult(dataUrl, seed, target) {
   const grid = $('#aiResults')
   if (!grid) return
@@ -1272,6 +1276,11 @@ function addAiResult(dataUrl, seed, target) {
   aiResults.push(dataUrl)
 }
 
+/**
+ * 点击「生成」的完整流程：校验参数 → 按尺寸出图 → 落图（背景/媒体区）→ 记录到结果列表。
+ * 出错只更新状态条，不抛到页面外，避免一次失败把整个面板状态打乱。
+ * @returns {Promise<void>}
+ */
 async function runAiGenerate() {
   if (aiRunning) return
   const btn = $('#aiGenBg')
@@ -1482,11 +1491,6 @@ document.querySelectorAll('.nav-item[data-nav]').forEach((item) => {
 /* ============ 设置：门牌后台登录 / 插入官方模板 ============ */
 const ESL_SESSION_KEY = 'esl_platform_session_v1'
 const SCENE_BIZ_TYPE = { esports: 'internet_bar', dining: 'restaurant_box', hotel: 'hotel_room', fixed: 'fixed_plate' }
-
-function escHtml(s) {
-  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
-}
-
 function loadEslSession() {
   try {
     const s = JSON.parse(localStorage.getItem(ESL_SESSION_KEY) || 'null')

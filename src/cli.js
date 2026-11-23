@@ -82,6 +82,10 @@ async function loadConfig(configPath) {
   return JSON.parse(raw)
 }
 
+/**
+ * CLI 入口：解析子命令与参数 → 调用对应工具模块 → 输出文件。
+ * @returns {Promise<void>}
+ */
 async function main() {
   let parsed
   try {

@@ -2,6 +2,8 @@
 // 免费额度：同一 IP 每 45 秒 1 张；超额时接口返回 402/503 并提示 "Retry after Ns"
 // 说明：一律走 fetch 拿 blob 再转 dataURL，避免跨域图片污染 canvas 导致导出失败
 
+import { sleep } from './utils.js?v=20261122ab'
+
 const ENDPOINT = 'https://image.pollinations.ai/prompt/'
 const MIN_GAP = 45000
 const STORE_KEY = 'banjin_ai_last_at'
@@ -39,6 +41,11 @@ function pickSeed(seed) {
   return Number.isFinite(s) && s > 0 ? Math.round(s) : Math.floor(Math.random() * 1e6) + 1
 }
 
+/**
+ * 组装一次生图请求：编码提示词 + 固定宽高/种子/模型，返回 URL 与实际使用的 seed。
+ * @param {{prompt: string, width?: number, height?: number, seed?: number, model?: string}} o
+ * @returns {{url: string, seed: number}}
+ */
 export function buildRequest({ prompt, width = 800, height = 1280, seed, model = 'flux' }) {
   const p = String(prompt || '').trim()
   const usedSeed = pickSeed(seed)
@@ -62,20 +69,6 @@ function parseRetrySec(text) {
   const m2 = /"retryAfter"\s*:\s*(\d+)/i.exec(String(text || ''))
   return m2 ? Number(m2[1]) : 0
 }
-
-function sleep(ms, onTick) {
-  const until = Date.now() + ms
-  return new Promise((resolve) => {
-    const tick = () => {
-      const left = until - Date.now()
-      if (onTick) onTick(Math.max(0, left))
-      if (left <= 0) { resolve(); return }
-      setTimeout(tick, Math.min(1000, left))
-    }
-    tick()
-  })
-}
-
 function blobToDataUrl(blob) {
   return new Promise((resolve, reject) => {
     const fr = new FileReader()

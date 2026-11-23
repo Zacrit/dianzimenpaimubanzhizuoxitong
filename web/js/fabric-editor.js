@@ -5,6 +5,7 @@ import { hardwareIconSvg } from './hardware-icons.js'
 import { resolveTypography, pickColor } from './typography.js'
 import { FONT_OPTIONS } from './fonts.js'
 import { findBackgroundByFile } from './backgrounds.js'
+import { hexA, hexLum } from './utils.js?v=20261122ab'
 
 let fab = null
 async function F() {
@@ -26,15 +27,6 @@ async function ensureFont(family) {
   await document.fonts.load(`400 16px "${family}"`)
   await document.fonts.load(`700 16px "${family}"`)
   await document.fonts.ready
-}
-
-/* ============ 颜色辅助 ============ */
-function hexA(hex, alpha) {
-  let h = String(hex || '').replace('#', '')
-  if (h.length === 3) h = h.split('').map((c) => c + c).join('')
-  const n = parseInt(h, 16)
-  if (!Number.isFinite(n)) return `rgba(43,125,233,${alpha})`
-  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`
 }
 const ZERO = { x: 0, y: 0 }
 const rowOff = (item, part) => (item.offsets && item.offsets[part]) || ZERO
@@ -528,19 +520,6 @@ async function buildRows(config, typo, theme, o) {
   }
   return { objects: out, endY: y }
 }
-
-/* ============ 各布局 ============ */
-// 相对亮度（0 全黑 ~ 1 全白），用于判断自定义背景深浅
-function hexLum(hex) {
-  const h = String(hex || '').replace('#', '').trim()
-  if (h.length !== 3 && h.length !== 6) return null
-  const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h
-  const n = parseInt(full, 16)
-  if (!Number.isFinite(n)) return null
-  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255
-  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
-}
-
 // 正文是否落在深色背景上：自定义背景（渐变/纯色/图片）按其实际深浅判断，否则按主题
 function onDarkBg(config, theme) {
   const bg = config.background || {}
@@ -713,6 +692,13 @@ async function buildCompact(config, theme, typo) {
   return objs
 }
 
+/**
+ * 科技卡片布局：深色圆角卡片 + 图标列 + 标签列 + 值列 + 分隔线，右上角发光描边。
+ * @param {object} config 运行时配置
+ * @param {object} theme 解析后的配色
+ * @param {object} typo 解析后的排版参数
+ * @returns {Promise<Array<object>>} 该布局的对象数组
+ */
 async function buildTechCard(config, theme, typo) {
   const objs = []
   const scrimTech = photoScrim(config)
@@ -1265,7 +1251,11 @@ export function createFabricEditor({ hostEl, stageEl, onCommit, onEditText, onMe
     }
   }
 
-  async function exportBlob() {
+  /**
+   * 导出原始尺寸（800×1280）PNG。
+   * 导出前临时隐藏预览占位提示（_ph）并复位视口变换，导出后原样恢复，保证所见即所得。
+   * @returns {Promise<Blob>} PNG 文件
+   */  async function exportBlob() {
     if (!canvas) throw new Error('预览尚未初始化')
     if (currentConfig) await ensureFont(currentConfig.typography.fontFamily)
     const vpt = canvas.viewportTransform.slice()

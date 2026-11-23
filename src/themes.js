@@ -100,6 +100,13 @@ export function getTheme(id) {
 }
 
 // 支持传入主题 id 或主题对象，并合并 overrides（自定义颜色）
+/**
+ * 解析主题：接受主题 id 或主题对象，并合自定义颜色；
+ * 只改主色时自动派生深色/亮色变体，避免一张卡片一半新色一半旧色。
+ * @param {string | object | null} input 主题 id 或主题对象
+ * @param {object} [overrides={}] 自定义颜色
+ * @returns {object} 合并后的完整配色
+ */
 export function resolveTheme(input, overrides = {}) {
   const base = typeof input === 'string' || input == null
     ? getTheme(input || DEFAULT_THEME_ID)

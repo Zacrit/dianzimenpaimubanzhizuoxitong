@@ -1,27 +1,12 @@
 // 图片尺寸调整工具（纯前端 Canvas 实现）
+import { loadImage, downloadBlob, baseName } from './utils.js?v=20261122ab'
+
 const BIG_W = 800
 const BIG_H = 1280
 const SMALL_W = 400
 const SMALL_H = 640
 const JPEG_QUALITY = 0.9
 const DPI = 96
-
-function loadImage(file) {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file)
-    const img = new Image()
-    img.onload = () => {
-      URL.revokeObjectURL(url)
-      resolve(img)
-    }
-    img.onerror = () => {
-      URL.revokeObjectURL(url)
-      reject(new Error('图片加载失败'))
-    }
-    img.src = url
-  })
-}
-
 // cover：等比缩放并居中裁剪，填满目标尺寸
 function drawCover(ctx, img, tw, th) {
   const scale = Math.max(tw / img.width, th / img.height)
@@ -86,21 +71,6 @@ function setJpegDpi(jpegBlob, dpi) {
     reader.readAsArrayBuffer(jpegBlob)
   })
 }
-
-function downloadBlob(blob, filename) {
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(blob)
-  a.download = filename
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(a.href), 1500)
-}
-
-function baseName(name) {
-  return (name || 'image').replace(/\.[^.]+$/, '')
-}
-
 export function setupImageTool() {
   const fileInput = document.getElementById('resizeFile')
   const drop = document.getElementById('resizeDrop')

@@ -187,6 +187,12 @@ export function buildTree(config, topDataUrl = null) {
   )
 }
 
+/**
+ * 渲染 800×1280 门牌成品（配置卡）：satori → SVG → PNG。
+ * @param {object} config 门牌配置
+ * @param {string | null} [topDataUrl=null] 顶部媒体区图片 dataURL（视频封面也走这里）
+ * @returns {Promise<Buffer>} PNG 二进制
+ */
 export async function renderCard(config, topDataUrl = null) {
   await hydrateCustomIcons(config)
   const tree = buildTree(config, topDataUrl)
