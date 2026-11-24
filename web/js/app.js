@@ -4,14 +4,14 @@ import { THEMES, resolveTheme } from './themes.js'
 import { HARDWARE_ICONS, hardwareIconSvg } from './hardware-icons.js'
 import { openIconLibrary } from './icon-library.js'
 import { DEFAULT_CONFIG, SCENES, MODES, STATUS_SEMANTICS, defaultOffsets } from './state.js'
-import { createFabricEditor, renderLayoutThumb, texturePreviewDataUrl } from './fabric-editor.js?v=20261122b3'
+import { createFabricEditor, renderLayoutThumb, texturePreviewDataUrl } from './fabric-editor.js?v=20261122b4'
 import { getBackgrounds, findBackgroundByFile, addCustomBackground, removeBackground, processBackgroundImage } from './backgrounds.js'
 import { setupImageTool } from './image-tool.js'
 import { setupWatermarkTool } from './watermark-tool.js'
 import { setupVideoTool } from './video-tool.js'
 import { buildChildList, buildTemplatePayload, pushOfficialTemplate, exportTemplateImages, uploadImage } from './esl-template.js'
-import { generateImage, waitMs } from './pollinations.js?v=20261122b3'
-import { escapeHtml as escHtml, normalizeHex as toHex, readFileAsDataURL as readAsDataURL, downloadDataUrl } from './utils.js?v=20261122b3'
+import { generateImage, waitMs } from './pollinations.js?v=20261122b4'
+import { escapeHtml as escHtml, normalizeHex as toHex, readFileAsDataURL as readAsDataURL, downloadDataUrl } from './utils.js?v=20261122b4'
 
 // 深拷贝默认配置作为运行时状态
 const config = structuredClone(DEFAULT_CONFIG)

@@ -5,7 +5,7 @@ import { hardwareIconSvg } from './hardware-icons.js'
 import { resolveTypography, pickColor } from './typography.js'
 import { FONT_OPTIONS } from './fonts.js'
 import { findBackgroundByFile } from './backgrounds.js'
-import { hexA, hexLum } from './utils.js?v=20261122b3'
+import { hexA, hexLum } from './utils.js?v=20261122b4'
 
 let fab = null
 async function F() {
