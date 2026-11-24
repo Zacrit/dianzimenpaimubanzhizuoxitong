@@ -4,14 +4,15 @@ import { THEMES, resolveTheme } from './themes.js'
 import { HARDWARE_ICONS, hardwareIconSvg } from './hardware-icons.js'
 import { openIconLibrary } from './icon-library.js'
 import { DEFAULT_CONFIG, SCENES, MODES, STATUS_SEMANTICS, defaultOffsets } from './state.js'
-import { createFabricEditor, renderLayoutThumb, texturePreviewDataUrl } from './fabric-editor.js?v=20261122b4'
+import { createFabricEditor, renderLayoutThumb, texturePreviewDataUrl } from './fabric-editor.js?v=20261122b6'
 import { getBackgrounds, findBackgroundByFile, addCustomBackground, removeBackground, processBackgroundImage } from './backgrounds.js'
 import { setupImageTool } from './image-tool.js'
 import { setupWatermarkTool } from './watermark-tool.js'
 import { setupVideoTool } from './video-tool.js'
 import { buildChildList, buildTemplatePayload, pushOfficialTemplate, exportTemplateImages, uploadImage } from './esl-template.js'
-import { generateImage, waitMs } from './pollinations.js?v=20261122b4'
-import { escapeHtml as escHtml, normalizeHex as toHex, readFileAsDataURL as readAsDataURL, downloadDataUrl } from './utils.js?v=20261122b4'
+import { generateImage, waitMs } from './pollinations.js?v=20261122b6'
+import { escapeHtml as escHtml, normalizeHex as toHex, readFileAsDataURL as readAsDataURL, downloadDataUrl } from './utils.js?v=20261122b6'
+import { canvasSizeOf } from './el.js?v=20261122b6'
 
 // 深拷贝默认配置作为运行时状态
 const config = structuredClone(DEFAULT_CONFIG)
@@ -157,7 +158,7 @@ function refreshLayoutThumbs() {
 }
 
 /* ============ 布局模板与媒体 ============ */
-// 两种布局的媒体区默认尺寸不同：切换时把超出范围的尺寸收回到该布局画得上限
+// 三种布局的媒体区默认尺寸不同：切换时把超出范围的尺寸收回到该布局画得上限
 function normalizeMediaSize(layout, prevLayout) {
   if (!config.media) config.media = { type: null, src: null, cover: null }
   const m = config.media
@@ -167,6 +168,19 @@ function normalizeMediaSize(layout, prevLayout) {
     if (!m.height || m.height > 560) m.height = 432
     m.x = 0
     m.y = 0
+  } else if (layout === 'landscape') {
+    // 横屏布局：左侧媒体区默认 596×696，贴左边距；从竖屏带过来的满宽值收回到画布内
+    if (prevLayout !== 'landscape') {
+      m.width = 596
+      m.height = 696
+      m.x = 0
+      m.y = 0
+    } else {
+      if (!m.width || m.width < 100 || m.width > 1040) m.width = 596
+      if (!m.height || m.height < 80 || m.height > 696) m.height = 696
+      m.x = Math.min(300, Math.max(-300, Number(m.x) || 0))
+      m.y = Math.min(300, Math.max(0, Number(m.y) || 0))
+    }
   } else if (layout === 'media-card') {
     // 切到「上媒体下配置」时媒体区默认满宽 800×438（从别的布局带过来的窄尺寸要收回默认值）
     if (prevLayout !== 'media-card') {
@@ -179,8 +193,11 @@ function normalizeMediaSize(layout, prevLayout) {
     m.x = 0
     m.y = 0
   }
+  // 滑杆量程随布局切换：横屏允许更宽/更矮的媒体区
   const wInput = document.querySelector('input[data-media="width"]')
-  if (wInput) wInput.max = layout === 'tech-card' ? 692 : 800
+  if (wInput) wInput.max = layout === 'tech-card' ? 692 : layout === 'landscape' ? 1040 : 800
+  const hInput = document.querySelector('input[data-media="height"]')
+  if (hInput) hInput.max = layout === 'landscape' ? 696 : 900
 }
 
 function applyLayout(id) {
@@ -191,6 +208,10 @@ function applyLayout(id) {
   $('#layoutCurrentName').textContent = opt ? opt.name : id
   const sl = document.getElementById('statusLayout')
   if (sl) sl.textContent = '布局：' + (opt ? opt.name : id)
+  // 状态栏画布尺寸跟随布局（竖屏 800×1280 / 横屏 1280×800）
+  const sz = canvasSizeOf(id)
+  const sp = document.getElementById('statusPage')
+  if (sp) sp.textContent = sz.w + ' × ' + sz.h
   normalizeMediaSize(id, prevLayout)
   syncMediaControls()
   applyBgEnabledUI()
@@ -360,9 +381,9 @@ function setupMediaPicker() {
 }
 
 /* ============ 背景设置（启用 / 渐变 / 纯色 / 网格） ============ */
-// tech-card 布局下背景始终生效，禁用启用开关并展开内容
+// tech-card / landscape 布局下背景始终生效，禁用启用开关并展开内容
 function applyBgEnabledUI() {
-  const isCard = config.layout === 'tech-card'
+  const isCard = config.layout === 'tech-card' || config.layout === 'landscape'
   const enabledCb = $('#bgEnabled')
   if (isCard) {
     enabledCb.checked = true
@@ -375,9 +396,9 @@ function applyBgEnabledUI() {
   $('#bgBody').style.pointerEvents = enabledCb.checked ? 'auto' : 'none'
 }
 
-// 两种布局的媒体区都可缩放，尺寸/位置控件常显
+// 三种布局的媒体区都可缩放，尺寸/位置控件常显
 function applyMediaCardUI() {
-  const editable = config.layout === 'media-card' || config.layout === 'tech-card'
+  const editable = config.layout === 'media-card' || config.layout === 'tech-card' || config.layout === 'landscape'
   $('#mediaCardControls').hidden = !editable
 }
 
@@ -1379,9 +1400,10 @@ function setupAIGen() {
 $('#downloadBtn').addEventListener('click', async () => {
   try {
     const blob = await fabricEditor.exportBlob()
+    const sz = canvasSizeOf(config.layout)
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
-    a.download = `${config.roomName || '门牌'}-800x1280.png`
+    a.download = `${config.roomName || '门牌'}-${sz.w}x${sz.h}.png`
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
     log('已导出 PNG：' + a.download)
@@ -1610,6 +1632,12 @@ function setupEslInsert() {
     const canvas = fabricEditor.getCanvas()
     if (!canvas) {
       log('预览尚未初始化，暂时无法上传')
+      return
+    }
+    if (config.layout === 'landscape') {
+      // 官方模板库按平台 800×1280 竖屏规格生成底板，横屏成品无法直接套用
+      log('横屏布局暂不支持上传官方模板')
+      setEslInsertHint('横屏布局暂不支持上传官方模板：平台模板规格为 800×1280 竖屏', 'err')
       return
     }
     const category = (($('#eslCategory') && $('#eslCategory').value.trim()) || '官方模板')

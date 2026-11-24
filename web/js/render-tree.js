@@ -2,14 +2,15 @@ import { el, CARD_WIDTH, CARD_HEIGHT } from './el.js'
 import { resolveTheme } from './themes.js'
 import { hardwareIcon } from './hardware-icons.js'
 import { resolveTypography, pickColor } from './typography.js'
-import { hexA } from './utils.js?v=20261122b4'
+import { hexA } from './utils.js?v=20261122b6'
 
 const translate = (x, y) => `translate(${x || 0}px, ${y || 0}px)`
 
-// 布局模板选项（仅保留科技卡片、上媒体下配置两种）
+// 布局模板选项（科技卡片、上媒体下配置，以及 1280×800 的横屏布局）
 export const LAYOUT_OPTIONS = [
   { id: 'tech-card', name: '科技卡片（深色边框·渐变）' },
-  { id: 'media-card', name: '上媒体下配置（包间名称在下）' }
+  { id: 'media-card', name: '上媒体下配置（包间名称在下）' },
+  { id: 'landscape', name: '横屏 1280×800（左媒体右配置）' }
 ]
 
 const ZERO_OFFSET = { x: 0, y: 0 }

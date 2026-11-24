@@ -1,11 +1,11 @@
 // 基于 Fabric.js 的门牌渲染与预览编辑器：布局渲染（模块级，可复用）+ 画布内编辑/拖拽 + 原始尺寸导出 + 布局缩略图
-import { CARD_WIDTH, CARD_HEIGHT } from './el.js'
+import { CARD_WIDTH, CARD_HEIGHT, LANDSCAPE_WIDTH, LANDSCAPE_HEIGHT, canvasSizeOf } from './el.js'
 import { resolveTheme } from './themes.js'
 import { hardwareIconSvg } from './hardware-icons.js'
 import { resolveTypography, pickColor } from './typography.js'
 import { FONT_OPTIONS } from './fonts.js'
 import { findBackgroundByFile } from './backgrounds.js'
-import { hexA, hexLum } from './utils.js?v=20261122b4'
+import { hexA, hexLum } from './utils.js?v=20261122b6'
 
 let fab = null
 async function F() {
@@ -819,6 +819,77 @@ async function buildMediaCard(config, theme, typo) {
   return objs
 }
 
+/**
+ * 横屏布局（1280×800）：左侧媒体大图占满高度，右侧标题 + 分隔线 + 配置行。
+ * 媒体区仍由「媒体区尺寸与位置」滑块控制（宽度/高度/XY），默认 596×696 贴左边距。
+ */
+async function buildLandscape(config, theme, typo) {
+  const W = LANDSCAPE_WIDTH
+  const H = LANDSCAPE_HEIGHT
+  const objs = []
+  const family = typo.fontFamily
+  const bg = config.background || {}
+  // 用实景/背景图时压一层横向暗罩，保证右侧文字始终可读
+  if (bg.mode === 'image' && bg.image) {
+    const scrim = makeRect({
+      left: 0, top: 0, w: W, h: H,
+      fill: gradient(0, 0, W, 0, 'rgba(4,10,20,0.82)', 'rgba(4,10,20,0.55)')
+    })
+    scrim.set({ evented: false, selectable: false })
+    objs.push(scrim)
+  }
+  const P = 40
+  const framePad = 12
+  const m = config.media || {}
+  const mw = Math.max(100, Math.min(W - 240, Number(m.width) || 596))
+  const mh = Math.max(80, Math.min(H - P * 2 - framePad * 2, Number(m.height) || 696))
+  const mx = Number(m.x) || 0
+  const my = Math.max(0, Math.min(H - mh - P * 2 - framePad * 2, Number(m.y) || 0))
+  const frameX = P + mx
+  const frameY = P + my
+  // 媒体外框：圆角 + 主题色细描边，压住照片边缘不发虚
+  objs.push(makeRect({
+    left: frameX, top: frameY, w: mw + framePad * 2, h: mh + framePad * 2,
+    rx: 16, ry: 16, fill: 'rgba(8,18,38,0.35)', stroke: hexA(theme.accent, 0.42), strokeWidth: 1
+  }))
+  const mediaObjs = await makeMedia(m, {
+    left: frameX + framePad, top: frameY + framePad, w: mw, h: mh, family,
+    placeholderFill: 'rgba(255,255,255,0.07)', placeholderColor: '#b9c8dd', placeholderColor2: '#7d8fa6',
+    placeholderText: '视频 / 图片（在左侧上传）',
+    meta: { scope: 'media', baseLeft: frameX + framePad, baseTop: frameY + framePad }
+  })
+  objs.push(...mediaObjs)
+
+  // 右侧信息栏：顶部小标 / 房间名 / 副标题 / 分隔线 / 配置行 / 页脚
+  const rightL = frameX + mw + framePad * 2 + 44
+  const rowW = Math.max(240, W - rightL - P)
+  objs.push(makeText('TECH CONFIG', { left: rightL, top: 60, size: 14, color: theme.accent, bold: true, family, meta: null }))
+  objs.push(makeText(config.roomName || '', {
+    left: rightL + typo.titleX, top: 84 + typo.titleY,
+    size: typo.titleSize, bold: typo.titleBold, color: pickColor(typo.titleColor, theme.accent), family,
+    meta: { scope: 'title', baseLeft: rightL, baseTop: 84 }
+  }))
+  const subY = 84 + typo.titleSize * 1.2 + 14
+  objs.push(makeText(config.subtitle || '', {
+    left: rightL + typo.subtitleX, top: subY + typo.subtitleY,
+    size: typo.subtitleSize, bold: typo.subtitleBold, color: pickColor(typo.subtitleColor, '#9fb2cc'), family,
+    meta: { scope: 'subtitle', baseLeft: rightL, baseTop: subY }
+  }))
+  const lineY = subY + typo.subtitleSize * 1.2 + 22
+  objs.push(makeRect({ left: rightL, top: lineY, w: rowW, h: 2, fill: gradient(rightL, 0, rightL + rowW, 0, theme.primary, hexA(theme.primary, 0)) }))
+
+  const rows = await buildRows(config, typo, theme, {
+    left: rightL, startY: lineY + 30, rowW, tech: true, textColor: '#f1f5f9'
+  })
+  objs.push(...rows.objects)
+
+  // 页脚：底部渐变短线 + 英文小标（机位号仍由素材页「机位素材」拖入）
+  const footY = H - 56
+  objs.push(makeRect({ left: rightL, top: footY, w: 180, h: 2, fill: gradient(rightL, 0, rightL + 180, 0, theme.primary, hexA(theme.primary, 0)) }))
+  objs.push(makeText('ESPORTS · TECHNOLOGY', { left: W - P, top: footY - 6, size: 13, color: '#7d93b5', family, originX: 'right', meta: null }))
+  return objs
+}
+
 async function buildMediaBg(config, theme, typo) {
   const objs = []
   const media = await makeMedia(config.media || {}, {
@@ -964,25 +1035,26 @@ async function buildTechCard(config, theme, typo) {
 }
 
 /* ============ 背景（操作传入的 canvas，支持渐变/纯色/图片） ============ */
-async function applyBackground(canvas, config, layout) {
+async function applyBackground(canvas, config, layout, size) {
+  const sz = size || { w: CARD_WIDTH, h: CARD_HEIGHT }
   const theme = resolveTheme(config.themeId, config.themeOverrides)
   const bg = config.background || {}
-  // 「科技卡片」深色底属于布局本身；其他布局的底色只由「背景设置」决定，
+  // 「科技卡片」「横屏」深色底属于布局本身；其他布局的底色只由「背景设置」决定，
   // 未启用自定义背景时固定白底，避免选「深空黑/黑金」主题时整张画布被刷黑。
   // 主题只改配色，不参与底色：画布始终由「背景设置」或布局本身决定，
   // 避免选深空黑 / 黑金时整张卡被刷成黑底。
-  const useCustom = layout === 'tech-card' || bg.enabled
+  const useCustom = layout === 'tech-card' || layout === 'landscape' || bg.enabled
   canvas.backgroundColor = '#ffffff'
   canvas.backgroundImage = null
-  let isDark = layout === 'tech-card'
+  let isDark = layout === 'tech-card' || layout === 'landscape'
   if (useCustom) {
     if (bg.mode === 'image' && bg.image) {
       try {
         const img = await fab.FabricImage.fromURL(bg.image)
-        const scale = Math.max(CARD_WIDTH / img.width, CARD_HEIGHT / img.height)
+        const scale = Math.max(sz.w / img.width, sz.h / img.height)
         img.set({
-          left: (CARD_WIDTH - img.width * scale) / 2,
-          top: (CARD_HEIGHT - img.height * scale) / 2,
+          left: (sz.w - img.width * scale) / 2,
+          top: (sz.h - img.height * scale) / 2,
           scaleX: scale, scaleY: scale, originX: 'left', originY: 'top'
         })
         canvas.backgroundImage = img
@@ -997,7 +1069,7 @@ async function applyBackground(canvas, config, layout) {
       const l = hexLum(bg.solid)
       isDark = l != null ? l < 0.55 : true
     } else {
-      canvas.backgroundColor = angleGradient(CARD_WIDTH, CARD_HEIGHT, bg.angle ?? 135, bg.from || '#0b1220', bg.to || '#16233f')
+      canvas.backgroundColor = angleGradient(sz.w, sz.h, bg.angle ?? 135, bg.from || '#0b1220', bg.to || '#16233f')
       const l1 = hexLum(bg.from)
       const l2 = hexLum(bg.to)
       isDark = l1 != null && l2 != null ? (l1 + l2) / 2 < 0.55 : true
@@ -1008,7 +1080,7 @@ async function applyBackground(canvas, config, layout) {
   if (gridStyle !== 'none') {
     const pattern = gridPattern(gridStyle, { dark: isDark })
     if (pattern) {
-      const grid = makeRect({ left: 0, top: 0, w: CARD_WIDTH, h: CARD_HEIGHT, fill: pattern })
+      const grid = makeRect({ left: 0, top: 0, w: sz.w, h: sz.h, fill: pattern })
       grid.set({ evented: false, selectable: false, _isGrid: true })
       canvas.add(grid) // 最先添加，位于内容之下
     }
@@ -1161,6 +1233,7 @@ async function buildLayoutObjects(layout, config) {
   let objs
   if (layout === 'tech-card') objs = await buildTechCard(config, theme, typo)
   else if (layout === 'media-card') objs = await buildMediaCard(config, theme, typo)
+  else if (layout === 'landscape') objs = await buildLandscape(config, theme, typo)
   else if (layout === 'media-bg') objs = await buildMediaBg(config, theme, typo)
   else if (layout === 'compact') objs = await buildCompact(config, theme, typo)
   else objs = await buildClassicLike(config, theme, typo, layout)
@@ -1176,12 +1249,13 @@ export async function renderLayoutThumb(layout, config, w = 220) {
   await F()
   await ensureFont(config.typography.fontFamily)
   const cfg = { ...config, layout }
-  const cv = new fab.StaticCanvas(null, { width: CARD_WIDTH, height: CARD_HEIGHT })
-  await applyBackground(cv, cfg, layout)
+  const sz = canvasSizeOf(layout)
+  const cv = new fab.StaticCanvas(null, { width: sz.w, height: sz.h })
+  await applyBackground(cv, cfg, layout, sz)
   const objs = await buildLayoutObjects(layout, cfg)
   objs.forEach((o) => o && cv.add(o))
   cv.renderAll()
-  const url = cv.toDataURL({ format: 'png', multiplier: w / CARD_WIDTH })
+  const url = cv.toDataURL({ format: 'png', multiplier: w / sz.w })
   cv.dispose()
   return url
 }
@@ -1194,6 +1268,8 @@ export function createFabricEditor({ hostEl, stageEl, onCommit, onEditText, onMe
   let previewPct = 45
   let currentConfig = null
   let keepMediaSelected = false
+  // 当前画布设计尺寸：竖屏 800×1280，横屏布局切换后为 1280×800
+  let size = { w: CARD_WIDTH, h: CARD_HEIGHT }
 
   async function ensureCanvas() {
     const { Canvas } = await F()
@@ -1202,7 +1278,7 @@ export function createFabricEditor({ hostEl, stageEl, onCommit, onEditText, onMe
     hostEl.innerHTML = ''
     hostEl.appendChild(el)
     canvas = new Canvas(el, {
-      width: CARD_WIDTH, height: CARD_HEIGHT,
+      width: size.w, height: size.h,
       preserveObjectStacking: true, selection: false, stopContextMenu: true
     })
     bindEvents()
@@ -1213,13 +1289,17 @@ export function createFabricEditor({ hostEl, stageEl, onCommit, onEditText, onMe
   function applyZoom() {
     if (!canvas) return
     const stageW = stageEl.clientWidth - 32
-    // 预览按固定百分比显示（默认 45%）；窗口过窄时退让到能完整放得下的最大比例
-    fit = Math.min(1.2, Math.max(0.15, stageW / CARD_WIDTH))
+    const stageH = stageEl.clientHeight - 32
+    // 预览按固定百分比显示（默认 45%）；窗口过窄/过矮时退让到能完整放得下的最大比例
+    const byW = stageW / size.w
+    const byH = stageH > 0 ? stageH / size.h : byW
+    fit = Math.min(1.2, Math.max(0.15, Math.min(byW, byH)))
     zoom = Math.max(0.15, Math.min(previewPct / 100, fit))
-    // 内部保持原始 800×1280，仅用 css 尺寸缩放显示，避免 viewportTransform 与 css 双重缩放
-    canvas.setDimensions({ width: CARD_WIDTH, height: CARD_HEIGHT })
+    // 内部保持设计尺寸（竖屏 800×1280 / 横屏 1280×800），仅用 css 尺寸缩放显示，
+    // 避免 viewportTransform 与 css 双重缩放
+    canvas.setDimensions({ width: size.w, height: size.h })
     canvas.setViewportTransform([1, 0, 0, 1, 0, 0])
-    canvas.setDimensions({ width: CARD_WIDTH * zoom, height: CARD_HEIGHT * zoom }, { cssOnly: true })
+    canvas.setDimensions({ width: size.w * zoom, height: size.h * zoom }, { cssOnly: true })
     syncMediaControlScale()
     canvas.requestRenderAll()
   }
@@ -1254,16 +1334,19 @@ export function createFabricEditor({ hostEl, stageEl, onCommit, onEditText, onMe
     await ensureFont(config.typography.fontFamily)
     if (seq !== renderSeq) return
     const layout = config.layout || 'classic'
-    mediaResizable = layout === 'media-card' || layout === 'tech-card'
+    // 画布尺寸随布局切换（竖屏 800×1280 / 横屏 1280×800），切换后连同 CSS 缩放一起重设
+    size = canvasSizeOf(layout)
+    canvas.setDimensions({ width: size.w, height: size.h })
+    mediaResizable = layout === 'media-card' || layout === 'tech-card' || layout === 'landscape'
     const restoreMedia = keepMediaSelected
     canvas.discardActiveObject()
     canvas.clear()
-    await applyBackground(canvas, config, layout)
+    await applyBackground(canvas, config, layout, size)
     const objs = await buildLayoutObjects(layout, config)
     if (seq !== renderSeq) return
     canvas.discardActiveObject()
     canvas.clear()
-    await applyBackground(canvas, config, layout)
+    await applyBackground(canvas, config, layout, size)
     objs.forEach((o) => o && canvas.add(o))
     applyZoom()
     if (restoreMedia) {
@@ -1450,7 +1533,7 @@ export function createFabricEditor({ hostEl, stageEl, onCommit, onEditText, onMe
   }
 
   /**
-   * 导出原始尺寸（800×1280）PNG。
+   * 导出当前布局原始尺寸 PNG（竖屏 800×1280 / 横屏 1280×800）。
    * 导出前临时隐藏预览占位提示（_ph）并复位视口变换，导出后原样恢复，保证所见即所得。
    * @returns {Promise<Blob>} PNG 文件
    */
@@ -1463,7 +1546,7 @@ export function createFabricEditor({ hostEl, stageEl, onCommit, onEditText, onMe
     const phs = canvas.getObjects().filter((o) => o._ph)
     phs.forEach((o) => o.set('visible', false))
     canvas.renderAll()
-    const url = canvas.toDataURL({ format: 'png', multiplier: 1, left: 0, top: 0, width: CARD_WIDTH, height: CARD_HEIGHT })
+    const url = canvas.toDataURL({ format: 'png', multiplier: 1, left: 0, top: 0, width: size.w, height: size.h })
     phs.forEach((o) => o.set('visible', true))
     canvas.renderAll()
     canvas.setViewportTransform(vpt)
@@ -1477,6 +1560,7 @@ export function createFabricEditor({ hostEl, stageEl, onCommit, onEditText, onMe
     exportBlob,
     setZoom(pct) { previewPct = pct; applyZoom() },
     refresh: applyZoom,
-    getCanvas: () => canvas
+    getCanvas: () => canvas,
+    getSize: () => ({ w: size.w, h: size.h })
   }
 }
