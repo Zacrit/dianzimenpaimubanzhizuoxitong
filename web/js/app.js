@@ -4,19 +4,19 @@ import { THEMES, resolveTheme } from './themes.js'
 import { HARDWARE_ICONS, hardwareIconSvg } from './hardware-icons.js'
 import { openIconLibrary } from './icon-library.js'
 import { DEFAULT_CONFIG, SCENES, MODES, STATUS_SEMANTICS, defaultOffsets } from './state.js'
-import { createFabricEditor, renderLayoutThumb, texturePreviewDataUrl } from './fabric-editor.js?v=20261127e'
+import { createFabricEditor, renderLayoutThumb, texturePreviewDataUrl } from './fabric-editor.js?v=20261127f'
 import { getBackgrounds, getBackgroundsFor, findBackgroundByFile, addCustomBackground, removeBackground, processBackgroundImage } from './backgrounds.js'
 import { setupImageTool } from './image-tool.js'
 import { setupWatermarkTool } from './watermark-tool.js'
 import { setupVideoTool } from './video-tool.js'
-import { setupComputerCleaner } from './computer-cleaner.js?v=20261127e'
+import { setupComputerCleaner } from './computer-cleaner.js?v=20261127f'
 import { buildChildList, buildTemplatePayload, pushOfficialTemplate, exportTemplateImages, uploadImage } from './esl-template.js'
-import { generateImage, waitMs } from './pollinations.js?v=20261127e'
-import { escapeHtml as escHtml, normalizeHex as toHex, readFileAsDataURL as readAsDataURL, downloadDataUrl } from './utils.js?v=20261127e'
-import { canvasSizeOf, isLandscapeLayout, BLANK_LAYOUTS } from './el.js?v=20261127e'
-import { isBgLayout, bgKeyOf, bgTemplate, bgPageOf, bgPageFor } from './poster-layouts.js?v=20261127e'
-import { ORNAMENTS, ornamentSvg, ornamentName } from './ornaments.js?v=20261127e'
-import { DEFAULT_TYPOGRAPHY } from './typography.js?v=20261127e'
+import { generateImage, waitMs } from './pollinations.js?v=20261127f'
+import { escapeHtml as escHtml, normalizeHex as toHex, readFileAsDataURL as readAsDataURL, downloadDataUrl } from './utils.js?v=20261127f'
+import { canvasSizeOf, isLandscapeLayout, BLANK_LAYOUTS } from './el.js?v=20261127f'
+import { isBgLayout, bgKeyOf, bgTemplate, bgPageOf, bgPageFor, bgBackgroundOf, setBgOverride, clearBgOverride } from './poster-layouts.js?v=20261127f'
+import { ORNAMENTS, ornamentSvg, ornamentName } from './ornaments.js?v=20261127f'
+import { DEFAULT_TYPOGRAPHY } from './typography.js?v=20261127f'
 
 // 深拷贝默认配置作为运行时状态
 const config = structuredClone(DEFAULT_CONFIG)
@@ -1085,15 +1085,54 @@ function applyBgEnabledUI() {
   }
   const bgHintEl = $('#bgDiningHint')
   if (bgHintEl) bgHintEl.hidden = !isBg
-  // 餐饮版式下背景整块禁用（不只是变淡），避免用户以为改得动
+  // 整幅底图版式：常规背景选项收起，换成「版式底图」编辑块（换图 / 缩放 / 位移 / 透明度）
+  const posterPanel = $('#bgPosterPanel')
+  if (posterPanel) posterPanel.hidden = !isBg
+  const bgBodyEl = $('#bgBody')
+  if (bgBodyEl) bgBodyEl.hidden = !!isBg
+  const enableRow = $('#bgEnableRow')
+  if (enableRow) enableRow.hidden = !!isBg
+  ;['bgGradientControls', 'bgSolidControls', 'bgImageControls'].forEach((id) => {
+    const el = $(`#${id}`)
+    if (el && isBg) el.hidden = true
+  })
+  // 餐饮版式下常规背景禁用；但版式底图编辑块里的控件要能用
   const bgCard = enabledCb.closest('.card')
   if (bgCard) {
     bgCard.querySelectorAll('input, button, select').forEach((c) => {
-      if (c !== enabledCb) c.disabled = isBg
+      if (c === enabledCb) return
+      c.disabled = isBg && !c.closest('#bgPosterPanel')
     })
   }
+  if (isBg) syncBgPosterControls()
   $('#bgBody').style.opacity = enabledCb.checked ? '1' : '.45'
   $('#bgBody').style.pointerEvents = enabledCb.checked && !isBg ? 'auto' : 'none'
+}
+
+// 把当前版式的底图参数回填到滑块
+function syncBgPosterControls() {
+  const bg = bgBackgroundOf(config.layout, config)
+  if (!bg) return
+  const zoom = Math.round((bg.zoom || 1) * 100)
+  const sx = Math.round(bg.shiftX || 0)
+  const sy = Math.round(bg.shiftY || 0)
+  const op = Math.round((bg.opacity == null ? 1 : bg.opacity) * 100)
+  const setRange = (id, val, text, suffix) => {
+    const r = document.getElementById(id)
+    if (r) r.value = String(val)
+    const t = document.getElementById(text)
+    if (t) t.textContent = val + (suffix || '')
+  }
+  // 滑块的量程要能包住已存的值（换过图后可能超出默认范围）
+  setRange('bgPosterZoom', zoom, 'bgPosterZoomVal', '%')
+  setRange('bgPosterShiftX', sx, 'bgPosterShiftXVal', '')
+  setRange('bgPosterShiftY', sy, 'bgPosterShiftYVal', '')
+  setRange('bgPosterOpacity', op, 'bgPosterOpacityVal', '%')
+  const srcEl = document.getElementById('bgPosterSrc')
+  if (srcEl) {
+    const ov = (config.posterBg || {})[bgKeyOf(config.layout)]
+    srcEl.textContent = ov && ov.src ? '自定义：' + String(ov.src).split('/').pop() : '版式默认底图'
+  }
 }
 
 // 三种布局的媒体区都可缩放，尺寸/位置控件常显
@@ -1252,19 +1291,78 @@ function renderBgLibrary() {
       log('已删除背景图：' + b.name)
     })
     card.appendChild(del)
-    // 用作门牌背景
+    // 用作门牌背景 / 用作本版式底图
     const btn = document.createElement('button')
     btn.type = 'button'
     btn.className = 'btn-secondary'
-    btn.textContent = '用作门牌背景'
+    const asPoster = isBgLayout(config.layout)
+    btn.textContent = asPoster ? '用作本版式底图' : '用作门牌背景'
     btn.addEventListener('click', () => {
-      applyBackgroundImage(b.file)
+      if (isBgLayout(config.layout)) {
+        // 整幅底图版式：直接换掉当前版式的底图，参数（缩放/位移）保留
+        setBgOverride(config, config.layout, { src: b.file })
+        applyBgEnabledUI()
+        scheduleRender()
+        refreshLayoutThumbs()
+        log('已把「' + b.name + '」设为本版式底图')
+      } else {
+        applyBackgroundImage(b.file)
+        log('已将背景图「' + b.name + '」应用到门牌背景')
+      }
       document.querySelector('.nav-item[data-nav="template"]').click()
       renderBgLibrary()
-      log('已将背景图「' + b.name + '」应用到门牌背景')
     })
     card.appendChild(btn)
     grid.appendChild(card)
+  })
+}
+
+/* ============ 整幅底图版式：底图换图 / 缩放 / 位移 / 透明度 ============ */
+function setupBgPosterPanel() {
+  const bindRange = (id, textId, suffix, toPatch) => {
+    const r = document.getElementById(id)
+    if (!r) return
+    r.addEventListener('input', () => {
+      if (!isBgLayout(config.layout)) return
+      const v = Number(r.value)
+      const t = document.getElementById(textId)
+      if (t) t.textContent = v + suffix
+      setBgOverride(config, config.layout, toPatch(v))
+      scheduleRender()
+    })
+    r.addEventListener('change', () => { if (isBgLayout(config.layout)) refreshLayoutThumbs() })
+  }
+  bindRange('bgPosterZoom', 'bgPosterZoomVal', '%', (v) => ({ zoom: Math.max(0.5, v / 100) }))
+  bindRange('bgPosterShiftX', 'bgPosterShiftXVal', '', (v) => ({ shiftX: v }))
+  bindRange('bgPosterShiftY', 'bgPosterShiftYVal', '', (v) => ({ shiftY: v }))
+  bindRange('bgPosterOpacity', 'bgPosterOpacityVal', '%', (v) => ({ opacity: Math.max(0.2, Math.min(1, v / 100)) }))
+
+  const reset = document.getElementById('bgPosterReset')
+  if (reset) reset.addEventListener('click', () => {
+    if (!isBgLayout(config.layout)) return
+    clearBgOverride(config, config.layout)
+    applyBgEnabledUI()
+    scheduleRender()
+    refreshLayoutThumbs()
+    log('已恢复版式默认底图')
+  })
+
+  const pick = document.getElementById('bgPosterPick')
+  if (pick) pick.addEventListener('click', () => {
+    if (!isBgLayout(config.layout)) return
+    const nav = document.querySelector('.nav-item[data-nav="library"]')
+    if (nav) nav.click()
+    setTimeout(() => {
+      const tab = [...document.querySelectorAll('#libTabs button')].find((b) => b.textContent.includes('背景'))
+      if (tab) tab.click()
+    }, 80)
+    log('在素材页点「用作本版式底图」即可换图')
+  })
+
+  const up = document.getElementById('bgPosterUpload')
+  if (up) up.addEventListener('click', () => {
+    const file = document.getElementById('bgUploadFile')
+    if (file) file.click()
   })
 }
 
@@ -1276,8 +1374,14 @@ async function handleBgUpload(file) {
     const id = 'custom-' + Date.now()
     const name = (file.name || '自定义背景').replace(/\.[^.]+$/, '')
     addCustomBackground({ id, name, file: dataUrl, dark, scene: currentScene })
+    // 整幅底图版式：上传完直接换成本版式底图，不用再去点按钮
+    if (isBgLayout(config.layout)) {
+      setBgOverride(config, config.layout, { src: dataUrl })
+      applyBgEnabledUI()
+      scheduleRender()
+    }
     renderBgLibrary()
-    log('已上传背景图：' + name + '（已存入素材库）')
+    log('已上传背景图：' + name + '（已存入素材库' + (isBgLayout(config.layout) ? '，并设为本版式底图' : '') + '）')
   } catch (e) {
     log('背景图上传失败：' + e.message)
   }
@@ -3106,6 +3210,7 @@ async function init() {
   renderTabs('modeTabs', MODES, currentMode, pickMode)
   renderThemeSelect()
   setupBackground()
+  setupBgPosterPanel()
   updateBgImagePreview()
   renderBgLibrary()
   renderLayoutSelect()

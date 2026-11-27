@@ -35,9 +35,31 @@ const BACKGROUNDS = {
   office: { src: 'assets/fixed/bg-wood.jpg', shiftY: 0, zoom: 1, color: '#2a1b12' }
 }
 
-export function bgBackgroundOf(id) {
+// 取版式底图：config.posterBg[key] 可以覆盖默认底图（换图 / 缩放 / 位移 / 透明度），
+// 没覆盖时就是 BACKGROUNDS 里的默认留空底图
+export function bgBackgroundOf(id, config) {
   const key = bgKeyOf(id)
-  return key ? BACKGROUNDS[key] : null
+  if (!key) return null
+  const base = BACKGROUNDS[key]
+  const ov = config && config.posterBg && config.posterBg[key]
+  return ov ? Object.assign({}, base, ov) : base
+}
+
+// 写入当前版式的底图覆盖（patch 里只放要改的字段）
+export function setBgOverride(config, layoutId, patch) {
+  const key = bgKeyOf(layoutId)
+  if (!key) return null
+  if (!config.posterBg || typeof config.posterBg !== 'object') config.posterBg = {}
+  const cur = config.posterBg[key] || {}
+  config.posterBg[key] = Object.assign({}, cur, patch)
+  return config.posterBg[key]
+}
+
+// 恢复版式默认底图
+export function clearBgOverride(config, layoutId) {
+  const key = bgKeyOf(layoutId)
+  if (!key || !config.posterBg) return
+  delete config.posterBg[key]
 }
 
 // 每个版式各存一份元素，切换布局互不覆盖。

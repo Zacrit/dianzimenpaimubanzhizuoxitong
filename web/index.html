@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>电子门牌模板制作系统</title>
-  <link rel="stylesheet" href="css/style.css?v=20261127e" />
+  <link rel="stylesheet" href="css/style.css?v=20261127f" />
 </head>
 <body>
   <aside class="sidebar">
@@ -129,8 +129,8 @@
         <div class="card">
           <h3>背景设置</h3>
           <p class="hint" id="bgHint">勾选「启用自定义背景」后覆盖主题底色；选择「科技卡片」布局时始终生效。</p>
-          <p class="hint" id="bgDiningHint" hidden>当前是整幅底图版式（餐饮 / 酒店 / 固定门牌），背景已随版式固定，这里改不动画布；想要自定义底色请切到「空白」布局。</p>
-          <div class="bg-mode">
+          <p class="hint" id="bgDiningHint" hidden>当前是整幅底图版式：底图可以直接换（素材库 / 上传），也能调缩放、左右与上下位移、不透明度；点「恢复默认」回到版式自带那张。</p>
+          <div class="bg-mode" id="bgEnableRow">
             <label class="check"><input type="checkbox" id="bgEnabled" /> 启用自定义背景</label>
           </div>
           <div class="bg-mode" id="bgBody">
@@ -173,6 +173,40 @@
           <div id="bgImageControls" hidden>
             <button type="button" id="pickBgImageBtn" class="btn-secondary">插入背景图</button>
             <div id="bgImagePreview" class="bg-image-preview"><span class="hint">未选择背景图，点击上方按钮从素材库选择</span></div>
+          </div>
+
+          <!-- 整幅底图版式（餐饮 / 酒店 / 固定门牌）：底图可以直接换、可以调缩放位置 -->
+          <div id="bgPosterPanel" class="bg-poster-panel" hidden>
+            <div class="bg-poster-head">
+              <div class="bg-poster-title">
+                <span>版式底图</span>
+                <span class="bg-poster-src" id="bgPosterSrc">默认底图</span>
+              </div>
+              <div class="bg-poster-actions">
+                <button type="button" id="bgPosterPick" class="btn-secondary">从素材库换图</button>
+                <button type="button" id="bgPosterUpload" class="btn-secondary">上传底图</button>
+                <button type="button" id="bgPosterReset" class="btn-ghost">恢复默认</button>
+              </div>
+            </div>
+            <div class="bg-poster-sliders">
+              <div class="field">
+                <label>缩放 <span id="bgPosterZoomVal">100%</span></label>
+                <input type="range" id="bgPosterZoom" min="80" max="180" step="1" value="100" />
+              </div>
+              <div class="field">
+                <label>左右位移 <span id="bgPosterShiftXVal">0</span></label>
+                <input type="range" id="bgPosterShiftX" min="-260" max="260" step="2" value="0" />
+              </div>
+              <div class="field">
+                <label>上下位移 <span id="bgPosterShiftYVal">0</span></label>
+                <input type="range" id="bgPosterShiftY" min="-340" max="340" step="2" value="0" />
+              </div>
+              <div class="field">
+                <label>不透明度 <span id="bgPosterOpacityVal">100%</span></label>
+                <input type="range" id="bgPosterOpacity" min="50" max="100" step="1" value="100" />
+              </div>
+            </div>
+            <p class="hint" id="bgPosterHint">换成浅色底图后，记得在「自由编辑」里把文字改成深色；也可以去「素材 → 背景图片」点「用作本版式底图」，本场景的留空底图会直接换上。</p>
           </div>
         </div>
 
@@ -636,7 +670,7 @@
     </footer>
   </main>
 
-  <script type="module" src="js/app.js?v=20261127e"></script>
+  <script type="module" src="js/app.js?v=20261127f"></script>
 
   <!-- 布局选择界面（缩略图画廊） -->
   <div id="layoutModal" class="modal-mask" hidden>

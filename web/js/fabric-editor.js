@@ -1,13 +1,13 @@
 // 基于 Fabric.js 的门牌渲染与预览编辑器：布局渲染（模块级，可复用）+ 画布内编辑/拖拽 + 原始尺寸导出 + 布局缩略图
-import { CARD_WIDTH, CARD_HEIGHT, LANDSCAPE_WIDTH, LANDSCAPE_HEIGHT, canvasSizeOf, BLANK_LAYOUTS, isLandscapeLayout } from './el.js'
+import { CARD_WIDTH, CARD_HEIGHT, LANDSCAPE_WIDTH, LANDSCAPE_HEIGHT, canvasSizeOf, BLANK_LAYOUTS, isLandscapeLayout } from './el.js?v=20261127f'
 import { resolveTheme } from './themes.js'
 import { hardwareIconSvg } from './hardware-icons.js'
 import { resolveTypography, pickColor } from './typography.js'
 import { FONT_OPTIONS } from './fonts.js'
 import { findBackgroundByFile } from './backgrounds.js'
-import { bgBackgroundOf, bgPageOf } from './poster-layouts.js?v=20261127e'
-import { ornamentSvg } from './ornaments.js?v=20261127e'
-import { hexA, hexLum } from './utils.js?v=20261127e'
+import { bgBackgroundOf, bgPageOf } from './poster-layouts.js?v=20261127f'
+import { ornamentSvg } from './ornaments.js?v=20261127f'
+import { hexA, hexLum } from './utils.js?v=20261127f'
 
 let fab = null
 async function F() {
@@ -1042,8 +1042,8 @@ async function buildTechCard(config, theme, typo) {
 /* ============ 背景（操作传入的 canvas，支持渐变/纯色/图片） ============ */
 async function applyBackground(canvas, config, layout, size) {
   const sz = size || { w: CARD_WIDTH, h: CARD_HEIGHT }
-  // 整幅底图版式：背景是版式自带的整幅图，不跟「背景设置」走（切布局时底色才不会串味）
-  const dinBg = bgBackgroundOf(layout)
+  // 整幅底图版式：背景是版式自带的整幅图；可在「背景设置」里换成别的图、调缩放/位移/透明度
+  const dinBg = bgBackgroundOf(layout, config)
   if (dinBg) {
     canvas.backgroundColor = dinBg.color || '#ffffff'
     canvas.backgroundImage = null
@@ -1053,9 +1053,10 @@ async function applyBackground(canvas, config, layout, size) {
       const dw = dimg.width * scale
       const dh = dimg.height * scale
       dimg.set({
-        left: (sz.w - dw) / 2,
+        left: (sz.w - dw) / 2 + (dinBg.shiftX || 0),
         top: (sz.h - dh) / 2 + (dinBg.shiftY || 0),
-        scaleX: scale, scaleY: scale, originX: 'left', originY: 'top'
+        scaleX: scale, scaleY: scale, originX: 'left', originY: 'top',
+        opacity: dinBg.opacity == null ? 1 : dinBg.opacity
       })
       canvas.backgroundImage = dimg
     } catch (e) { /* 加载失败时用底色兜底 */ }

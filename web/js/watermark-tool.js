@@ -1,6 +1,6 @@
 // 图片去水印工具（纯前端 Canvas 实现）
 // 交互：涂抹 / 框选标记水印 → BFS 邻域扩散填充 → 下载 PNG
-import { loadImage, baseName } from './utils.js?v=20261127e'
+import { loadImage, baseName } from './utils.js?v=20261127f'
 
 const MAX_EDGE = 2400
 const MASK_COLOR = 'rgba(255, 64, 64, 0.45)'

@@ -1,5 +1,5 @@
 // 图片尺寸调整工具（纯前端 Canvas 实现）
-import { loadImage, downloadBlob, baseName } from './utils.js?v=20261127e'
+import { loadImage, downloadBlob, baseName } from './utils.js?v=20261127f'
 
 const BIG_W = 800
 const BIG_H = 1280
