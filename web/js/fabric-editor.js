@@ -1,13 +1,13 @@
 // 基于 Fabric.js 的门牌渲染与预览编辑器：布局渲染（模块级，可复用）+ 画布内编辑/拖拽 + 原始尺寸导出 + 布局缩略图
-import { CARD_WIDTH, CARD_HEIGHT, LANDSCAPE_WIDTH, LANDSCAPE_HEIGHT, canvasSizeOf, BLANK_LAYOUTS, isLandscapeLayout } from './el.js?v=20261127f'
-import { resolveTheme } from './themes.js'
-import { hardwareIconSvg } from './hardware-icons.js'
-import { resolveTypography, pickColor } from './typography.js'
-import { FONT_OPTIONS } from './fonts.js'
-import { findBackgroundByFile } from './backgrounds.js'
-import { bgBackgroundOf, bgPageOf } from './poster-layouts.js?v=20261127f'
-import { ornamentSvg } from './ornaments.js?v=20261127f'
-import { hexA, hexLum } from './utils.js?v=20261127f'
+import { CARD_WIDTH, CARD_HEIGHT, LANDSCAPE_WIDTH, LANDSCAPE_HEIGHT, canvasSizeOf, BLANK_LAYOUTS, isLandscapeLayout, bgFor, sceneOfLayout } from './el.js?v=20261127g'
+import { resolveTheme } from './themes.js?v=20261127g'
+import { hardwareIconSvg } from './hardware-icons.js?v=20261127g'
+import { resolveTypography, pickColor } from './typography.js?v=20261127g'
+import { FONT_OPTIONS } from './fonts.js?v=20261127g'
+import { findBackgroundByFile } from './backgrounds.js?v=20261127g'
+import { bgBackgroundOf, bgPageOf } from './poster-layouts.js?v=20261127g'
+import { ornamentSvg } from './ornaments.js?v=20261127g'
+import { hexA, hexLum } from './utils.js?v=20261127g'
 
 let fab = null
 async function F() {
@@ -707,7 +707,7 @@ async function buildRows(config, typo, theme, o) {
 }
 // 正文是否落在深色背景上：自定义背景（渐变/纯色/图片）按其实际深浅判断，否则按主题
 function onDarkBg(config, theme) {
-  const bg = config.background || {}
+  const bg = bgFor(config, sceneOfLayout(config.layout, config))
   const active = bg.enabled || config.layout === 'tech-card'
   if (active) {
     if (bg.mode === 'image' && bg.image) {
@@ -833,7 +833,7 @@ async function buildLandscape(config, theme, typo) {
   const H = LANDSCAPE_HEIGHT
   const objs = []
   const family = typo.fontFamily
-  const bg = config.background || {}
+  const bg = bgFor(config, sceneOfLayout(config.layout, config))
   // 用实景/背景图时压一层横向暗罩，保证右侧文字始终可读
   if (bg.mode === 'image' && bg.image) {
     const scrim = makeRect({
@@ -1063,7 +1063,7 @@ async function applyBackground(canvas, config, layout, size) {
     return
   }
   const theme = resolveTheme(config.themeId, config.themeOverrides)
-  const bg = config.background || {}
+  const bg = bgFor(config, sceneOfLayout(layout, config))
   // 「科技卡片」「横屏」深色底属于布局本身；其他布局的底色只由「背景设置」决定，
   // 未启用自定义背景时固定白底，避免选「深空黑/黑金」主题时整张画布被刷黑。
   // 主题只改配色，不参与底色：画布始终由「背景设置」或布局本身决定，
@@ -1232,7 +1232,7 @@ function buildBoothObjects(config, theme, typo) {
 // 图片背景（尤其 AI 生成的实景图）上压一层渐变遮罩，保证文字始终看得清
 // imageLum 由 app 在应用背景时算出（0 全黑 ~ 1 全白），没有该值就不加遮罩
 function photoInfo(config) {
-  const bg = config.background || {}
+  const bg = bgFor(config, sceneOfLayout(config.layout, config))
   if (!bg.enabled || bg.mode !== 'image' || bg.imageLum == null) return null
   return { dark: Number(bg.imageLum) < 0.55 }
 }

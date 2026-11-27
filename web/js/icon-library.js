@@ -3,7 +3,7 @@ import {
   ICON_CATEGORIES,
   ICON_VARIANTS,
   hardwareIconSvg
-} from './hardware-icons.js'
+} from './hardware-icons.js?v=20261127g'
 
 const THUMB_BG = '#2b7de9'
 

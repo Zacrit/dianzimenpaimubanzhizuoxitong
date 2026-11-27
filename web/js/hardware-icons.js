@@ -1,4 +1,4 @@
-import { el } from './el.js?v=20261127f'
+import { el } from './el.js?v=20261127g'
 
 // 24×24 视图网格，统一几何辅助
 const R = (x, y, width, height, rx) => el('rect', { x, y, width, height, rx, ry: rx })

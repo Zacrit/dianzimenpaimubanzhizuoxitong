@@ -1,8 +1,8 @@
-import { el, CARD_WIDTH, CARD_HEIGHT } from './el.js?v=20261127f'
-import { resolveTheme } from './themes.js'
-import { hardwareIcon } from './hardware-icons.js'
-import { resolveTypography, pickColor } from './typography.js'
-import { hexA } from './utils.js?v=20261127f'
+import { el, CARD_WIDTH, CARD_HEIGHT, bgFor, sceneOfLayout } from './el.js?v=20261127g'
+import { resolveTheme } from './themes.js?v=20261127g'
+import { hardwareIcon } from './hardware-icons.js?v=20261127g'
+import { resolveTypography, pickColor } from './typography.js?v=20261127g'
+import { hexA } from './utils.js?v=20261127g'
 
 const translate = (x, y) => `translate(${x || 0}px, ${y || 0}px)`
 
@@ -390,7 +390,7 @@ function buildTechCard(theme, typo, config) {
         flexDirection: 'column',
         color: '#ffffff',
         fontFamily: typo.fontFamily,
-        ...buildBackground(config.background || {})
+        ...buildBackground(bgFor(config, sceneOfLayout(config.layout, config)))
       }
     },
     el(

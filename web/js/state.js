@@ -1,5 +1,21 @@
 // 默认配置（网吧电竞场景）
+// 背景设置的默认值：四个场景各存一份，互不影响（网吧/餐饮/酒店/固定）
+export const DEFAULT_BG = () => ({
+    enabled: false,
+    mode: 'gradient', // gradient 渐变 | solid 纯色 | image 背景图
+    from: '#0a1428',
+    to: '#173056',
+    angle: 160,
+    solid: '#0c1830',
+    image: '', // 背景图路径（素材库或上传），mode 为 image 时使用
+    imageLum: null, // 背景图明暗采样，渲染时决定压暗还是提亮文字
+    grid: 'none' // 纹理底纹：none | fine | coarse | dots | lines
+})
+
 export const DEFAULT_CONFIG = {
+    // 当前场景：esports 网吧电竞 | dining 餐饮包厢 | hotel 酒店客房 | fixed 固定门牌
+    // 背景与素材都按场景分开保存，切场景时自动跟着换
+    scene: 'esports',
     roomName: '电竞豪华包间',
     subtitle: '专业配置 · 畅快竞技',
     machineNo: 'A-01',
@@ -9,17 +25,9 @@ export const DEFAULT_CONFIG = {
     layout: 'media-card',
     // 顶部/背景媒体：type image|video，src 原始数据，cover 用于渲染的封面图；width/height/x/y 用于 media-card 布局的媒体区
     media: { type: null, src: null, cover: null, width: 800, height: 438, x: 0, y: 0, fit: 'contain' },
-    // 背景：渐变或纯色，可叠加科技网格；tech-card 布局始终使用，其他布局需启用自定义背景
-    background: {
-        enabled: false,
-        mode: 'gradient', // gradient 渐变 | solid 纯色 | image 背景图
-        from: '#0a1428',
-        to: '#173056',
-        angle: 160,
-        solid: '#0c1830',
-        image: '', // 背景图路径（素材库或上传），mode 为 image 时使用
-        grid: 'none' // 纹理底纹（素材页「纹理素材」选择）：none | fine | coarse | dots | lines
-    },
+    // 背景：按场景各存一份（见 DEFAULT_BG），只作用于本场景的普通布局；
+    // 餐饮/酒店/固定门牌的整幅版式另有自己的「版式底图」（config.posterBg）
+    backgrounds: { esports: DEFAULT_BG(), dining: DEFAULT_BG(), hotel: DEFAULT_BG(), fixed: DEFAULT_BG() },
     // 从素材页拖动到画布上的装饰线：{ id, style: accent|solid|thick|dashed, x, y, w }
     decoLines: [],
     // 从素材页「机位素材」拖到画布上的机位牌：{ id, style: pill|round|square|tag|neon, text, color, x, y, w }

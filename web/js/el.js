@@ -41,6 +41,46 @@ export const SEAT_ICON_HEIGHT = 88
 
 export const FONT_FAMILY_NAME = 'SimHei'
 
+// 布局 → 场景：背景设置按场景分开存，渲染时用布局反推它属于哪个场景。
+// 「*」表示空白画布四场景共用，要读 config.scene 才知道当前是哪个场景。
+export const LAYOUT_SCENE = {
+  classic: 'esports', 'media-top': 'esports', 'media-bg': 'esports',
+  compact: 'esports', 'tech-card': 'esports', 'media-card': 'esports',
+  landscape: 'esports',
+  'dining-red': 'dining', 'dining-cream': 'dining', 'dining-ink': 'dining',
+  'hotel-jade': 'hotel', 'hotel-slate': 'hotel',
+  'fixed-office': 'fixed',
+  blank: '*', 'blank-landscape': '*'
+}
+
+/**
+ * 取布局所属场景；空白画布按 config.scene 走
+ * @param {string} layout 布局 id
+ * @param {object} config 当前配置
+ */
+export function sceneOfLayout(layout, config) {
+  const s = LAYOUT_SCENE[layout]
+  if (!s || s === '*') return (config && config.scene) || 'esports'
+  return s
+}
+
+/**
+ * 取某场景的背景设置对象（不存在就建一份默认的写回 config）
+ * @param {object} config 当前配置
+ * @param {string} scene 场景 id
+ */
+export function bgFor(config, scene) {
+  const key = scene || 'esports'
+  if (!config.backgrounds) config.backgrounds = {}
+  if (!config.backgrounds[key]) {
+    config.backgrounds[key] = {
+      enabled: false, mode: 'gradient', from: '#0a1428', to: '#173056', angle: 160,
+      solid: '#0c1830', image: '', imageLum: null, grid: 'none'
+    }
+  }
+  return config.backgrounds[key]
+}
+
 // 构造 satori 可渲染的类 React 节点
 export function el(type, props = {}, ...children) {
   const flat = children

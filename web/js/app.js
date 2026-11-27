@@ -1,28 +1,32 @@
-import { FONT_OPTIONS } from './fonts.js'
-import { LAYOUT_OPTIONS, layoutsFor } from './render-tree.js'
-import { THEMES, resolveTheme } from './themes.js'
-import { HARDWARE_ICONS, hardwareIconSvg } from './hardware-icons.js'
-import { openIconLibrary } from './icon-library.js'
-import { DEFAULT_CONFIG, SCENES, MODES, STATUS_SEMANTICS, defaultOffsets } from './state.js'
-import { createFabricEditor, renderLayoutThumb, texturePreviewDataUrl } from './fabric-editor.js?v=20261127f'
-import { getBackgrounds, getBackgroundsFor, findBackgroundByFile, addCustomBackground, removeBackground, processBackgroundImage } from './backgrounds.js'
-import { setupImageTool } from './image-tool.js'
-import { setupWatermarkTool } from './watermark-tool.js'
-import { setupVideoTool } from './video-tool.js'
-import { setupComputerCleaner } from './computer-cleaner.js?v=20261127f'
-import { buildChildList, buildTemplatePayload, pushOfficialTemplate, exportTemplateImages, uploadImage } from './esl-template.js'
-import { generateImage, waitMs } from './pollinations.js?v=20261127f'
-import { escapeHtml as escHtml, normalizeHex as toHex, readFileAsDataURL as readAsDataURL, downloadDataUrl } from './utils.js?v=20261127f'
-import { canvasSizeOf, isLandscapeLayout, BLANK_LAYOUTS } from './el.js?v=20261127f'
-import { isBgLayout, bgKeyOf, bgTemplate, bgPageOf, bgPageFor, bgBackgroundOf, setBgOverride, clearBgOverride } from './poster-layouts.js?v=20261127f'
-import { ORNAMENTS, ornamentSvg, ornamentName } from './ornaments.js?v=20261127f'
-import { DEFAULT_TYPOGRAPHY } from './typography.js?v=20261127f'
+import { FONT_OPTIONS } from './fonts.js?v=20261127g'
+import { LAYOUT_OPTIONS, layoutsFor } from './render-tree.js?v=20261127g'
+import { THEMES, resolveTheme } from './themes.js?v=20261127g'
+import { HARDWARE_ICONS, hardwareIconSvg } from './hardware-icons.js?v=20261127g'
+import { openIconLibrary } from './icon-library.js?v=20261127g'
+import { DEFAULT_CONFIG, SCENES, MODES, STATUS_SEMANTICS, defaultOffsets } from './state.js?v=20261127g'
+import { createFabricEditor, renderLayoutThumb, texturePreviewDataUrl } from './fabric-editor.js?v=20261127g'
+import { getBackgrounds, getBackgroundsFor, findBackgroundByFile, addCustomBackground, removeBackground, processBackgroundImage } from './backgrounds.js?v=20261127g'
+import { setupImageTool } from './image-tool.js?v=20261127g'
+import { setupWatermarkTool } from './watermark-tool.js?v=20261127g'
+import { setupVideoTool } from './video-tool.js?v=20261127g'
+import { setupComputerCleaner } from './computer-cleaner.js?v=20261127g'
+import { buildChildList, buildTemplatePayload, pushOfficialTemplate, exportTemplateImages, uploadImage } from './esl-template.js?v=20261127g'
+import { generateImage, waitMs } from './pollinations.js?v=20261127g'
+import { escapeHtml as escHtml, normalizeHex as toHex, readFileAsDataURL as readAsDataURL, downloadDataUrl } from './utils.js?v=20261127g'
+import { canvasSizeOf, isLandscapeLayout, BLANK_LAYOUTS, bgFor, sceneOfLayout, LAYOUT_SCENE } from './el.js?v=20261127g'
+import { isBgLayout, bgKeyOf, bgTemplate, bgPageOf, bgPageFor, bgBackgroundOf, setBgOverride, clearBgOverride } from './poster-layouts.js?v=20261127g'
+import { ORNAMENTS, ornamentSvg, ornamentName } from './ornaments.js?v=20261127g'
+import { DEFAULT_TYPOGRAPHY } from './typography.js?v=20261127g'
 
 // 深拷贝默认配置作为运行时状态
 const config = structuredClone(DEFAULT_CONFIG)
 if (typeof window !== 'undefined') window.__cfg = config // 便于在控制台核对当前配置
 let currentMode = 'local'
 let currentScene = 'esports'
+// 背景设置按场景分开存：这里永远返回「当前场景」那一份，换图/改色只影响本场景
+function curBg() {
+  return bgFor(config, currentScene)
+}
 let renderTimer = null
 let previewZoom = 45
 
@@ -157,11 +161,12 @@ const sceneLastLayout = Object.assign({}, SCENE_DEFAULT_LAYOUT)
 
 function pickScene(id) {
   currentScene = id
+  config.scene = id
   renderTabs('sceneTabs', SCENES, currentScene, pickScene)
   const scene = SCENES.find((s) => s.id === id)
-  // 布局按场景隔离：当前布局不属于新场景就切过去（餐饮进红金版式，网吧回到上次那张通用布局）
+  // 布局按场景隔离：当前布局不属于新场景（含四场景共用的空白画布）就切回本场景自己的版式
   const portraitList = layoutsFor(id, 'portrait')
-  if (!portraitList.some((l) => l.id === config.layout)) {
+  if (LAYOUT_SCENE[config.layout] !== id) {
     const want = sceneLastLayout[id]
     const target = portraitList.some((l) => l.id === want) ? want : (portraitList[0] ? portraitList[0].id : null)
     if (target && target !== config.layout) applyLayout(target)
@@ -171,7 +176,12 @@ function pickScene(id) {
   setupLibTabs()
   renderBgLibrary()
   syncSceneHints()
+  // 背景设置是本场景独立的：面板控件、纹理高亮都要跟着换
+  applyBgEnabledUI()
+  renderTextureLib()
   enterEditor(false)
+  // 布局没变时 enterEditor 不会重画，这里补一次，保证画布换成新场景的背景
+  scheduleRender()
   log(`已切换场景：${scene ? scene.name : id}`)
 }
 
@@ -385,6 +395,7 @@ function applyLayout(id) {
   })
   applyBgEnabledUI()
   applyMediaCardUI()
+  renderBgLibrary()   // 素材页背景卡按钮文案随布局变：整幅版式「用作本版式底图」，其他「用作门牌背景」
   syncSceneHints()   // 提示文案跟布局走：整幅版式说「底图固定」，空白画布说「可从这里换底图」
   renderFreeformPanel()
   scheduleRender()
@@ -445,7 +456,9 @@ function renderLayoutInline() {
     // 空白布局：里面已经有元素时，缩略图上的「空白画布」虚线提示就不再盖住内容
     // 餐饮版式自带元素，永远按「有内容」处理，也不显示空白虚线
     const isPlainBlank = l.id === 'blank' || l.id === 'blank-landscape'
-    const hasFree = isBgLayout(l.id) || (isPlainBlank && freeCountFor(l.id) > 0)
+    // 空白布局套了背景图时也算「有内容」，缩略图不能再盖「空白画布」虚线，否则和画布不一致
+    const blankHasBg = isPlainBlank && !!bgFor(config, currentScene).enabled
+    const hasFree = isBgLayout(l.id) || (isPlainBlank && (freeCountFor(l.id) > 0 || blankHasBg))
     btn.className = 'layout-inline-item' + (l.id === config.layout ? ' active' : '') +
       (isPlainBlank ? ' is-blank' : '') + (hasFree ? ' has-free' : '')
     btn.innerHTML =
@@ -1075,13 +1088,20 @@ function setupMediaPicker() {
 function applyBgEnabledUI() {
   const isBg = isBgLayout(config.layout)
   const isCard = config.layout === 'tech-card' || config.layout === 'landscape'
+  const noteEl = $('#bgSceneNote')
+  if (noteEl) {
+    const sceneName = (SCENES.find((s) => s.id === currentScene) || {}).name || currentScene
+    noteEl.textContent = isBg
+      ? `背景按场景分开存：当前「${sceneName}」用的是本版式的「版式底图」，只作用于这一套版式；换到别的场景 / 版式不会跟着变。`
+      : `背景按场景分开存：当前「${sceneName}」，这里换的背景只作用于本场景的普通布局，切到别的场景不会跟着变。`
+  }
   const enabledCb = $('#bgEnabled')
   if (isBg || isCard) {
     enabledCb.checked = true
     enabledCb.disabled = true
   } else {
     enabledCb.disabled = false
-    enabledCb.checked = !!config.background.enabled
+    enabledCb.checked = !!curBg().enabled
   }
   const bgHintEl = $('#bgDiningHint')
   if (bgHintEl) bgHintEl.hidden = !isBg
@@ -1107,6 +1127,25 @@ function applyBgEnabledUI() {
   if (isBg) syncBgPosterControls()
   $('#bgBody').style.opacity = enabledCb.checked ? '1' : '.45'
   $('#bgBody').style.pointerEvents = enabledCb.checked && !isBg ? 'auto' : 'none'
+  syncBgForm()
+}
+
+// 把当前场景的这份背景设置回填到面板控件（切场景时必须重填，否则显示的是上一个场景的值）
+function syncBgForm() {
+  const bg = curBg()
+  const mode = bg.mode || 'gradient'
+  document.querySelectorAll('input[name="bgMode"]').forEach((r) => { r.checked = r.value === mode })
+  const gradC = $('#bgGradientControls')
+  if (gradC) gradC.hidden = mode !== 'gradient'
+  const solidC = $('#bgSolidControls')
+  if (solidC) solidC.hidden = mode !== 'solid'
+  const imageC = $('#bgImageControls')
+  if (imageC) imageC.hidden = mode !== 'image'
+  if ($('#bgFrom')) $('#bgFrom').value = bg.from || '#0a1428'
+  if ($('#bgTo')) $('#bgTo').value = bg.to || '#173056'
+  if ($('#bgAngle')) $('#bgAngle').value = String(bg.angle == null ? 160 : bg.angle)
+  if ($('#bgSolid')) $('#bgSolid').value = bg.solid || '#0c1830'
+  updateBgImagePreview()
 }
 
 // 把当前版式的底图参数回填到滑块
@@ -1147,8 +1186,8 @@ function setupBackground() {
 
   // 启用开关
   $('#bgEnabled').addEventListener('change', (e) => {
-    config.background.enabled = e.target.checked
-    config.background.autoByTexture = false
+    curBg().enabled = e.target.checked
+    curBg().autoByTexture = false
     applyBgEnabledUI()
     scheduleRender()
     refreshLayoutThumbs()
@@ -1157,7 +1196,7 @@ function setupBackground() {
   // 渐变/纯色/背景图模式
   document.querySelectorAll('input[name="bgMode"]').forEach((radio) => {
     radio.addEventListener('change', () => {
-      config.background.mode = radio.value
+      curBg().mode = radio.value
       gradControls.hidden = radio.value !== 'gradient'
       solidControls.hidden = radio.value !== 'solid'
       $('#bgImageControls').hidden = radio.value !== 'image'
@@ -1169,22 +1208,22 @@ function setupBackground() {
   $('#pickBgImageBtn').addEventListener('click', openBgImageModal)
 
   $('#bgFrom').addEventListener('input', (e) => {
-    config.background.from = e.target.value
+    curBg().from = e.target.value
     scheduleRender()
     refreshLayoutThumbs()
   })
   $('#bgTo').addEventListener('input', (e) => {
-    config.background.to = e.target.value
+    curBg().to = e.target.value
     scheduleRender()
     refreshLayoutThumbs()
   })
   $('#bgAngle').addEventListener('change', (e) => {
-    config.background.angle = Number(e.target.value)
+    curBg().angle = Number(e.target.value)
     scheduleRender()
     refreshLayoutThumbs()
   })
   $('#bgSolid').addEventListener('input', (e) => {
-    config.background.solid = e.target.value
+    curBg().solid = e.target.value
     scheduleRender()
     refreshLayoutThumbs()
   })
@@ -1195,8 +1234,8 @@ function setupBackground() {
 /* ============ 背景图（插入素材库背景） ============ */
 function updateBgImagePreview() {
   const box = $('#bgImagePreview')
-  const file = config.background.image
-  if (config.background.mode === 'image' && file) {
+  const file = curBg().image
+  if (curBg().mode === 'image' && file) {
     const info = findBackgroundByFile(file)
     box.innerHTML = '<img src="' + file + '" alt="背景图"><div class="bg-prev-name">当前背景：' + (info ? info.name : '自定义图片') + '</div>'
   } else {
@@ -1210,10 +1249,10 @@ function updateBgImagePreview() {
  * @param {string} file 背景图相对路径（assets/backgrounds/xxx.jpg）
  */
 function applyBackgroundImage(file) {
-  config.background.enabled = true
-  config.background.mode = 'image'
-  config.background.image = file
-  config.background.imageLum = null // 素材库背景自带深浅标记，不用采样
+  curBg().enabled = true
+  curBg().mode = 'image'
+  curBg().image = file
+  curBg().imageLum = null // 素材库背景自带深浅标记，不用采样
   const radio = document.querySelector('input[name="bgMode"][value="image"]')
   if (radio) radio.checked = true
   $('#bgEnabled').checked = true
@@ -1223,6 +1262,8 @@ function applyBackgroundImage(file) {
   updateBgImagePreview()
   applyBgEnabledUI()
   scheduleRender()
+  // 空白布局的缩略图靠「有没有内容」决定是否盖虚线，背景变了用 refreshLayoutThumbs 同步重画
+  refreshLayoutThumbs()
 }
 
 function openBgImageModal() {
@@ -1234,7 +1275,7 @@ function openBgImageModal() {
     grid.innerHTML = '<p class="hint">当前场景还没有背景图素材，可在「素材」页上传，或切到「网吧电竞」选内置底图。</p>'
   }
   list.forEach((b) => {
-    const active = config.background.image === b.file
+    const active = curBg().image === b.file
     const card = document.createElement('button')
     card.type = 'button'
     card.className = 'layout-card' + (active ? ' active' : '')
@@ -1269,7 +1310,7 @@ function renderBgLibrary() {
   }
   list.forEach((b) => {
     const card = document.createElement('div')
-    card.className = 'bg-lib-card' + (config.background.image === b.file ? ' using' : '')
+    card.className = 'bg-lib-card' + (curBg().image === b.file ? ' using' : '')
     card.innerHTML = '<img src="' + b.file + '" alt="' + b.name + '"><div class="bg-lib-name">' + b.name + '</div>'
     // 删除按钮
     const del = document.createElement('button')
@@ -1280,9 +1321,9 @@ function renderBgLibrary() {
     del.addEventListener('click', (e) => {
       e.stopPropagation()
       removeBackground(b.id)
-      if (config.background.image === b.file) {
-        config.background.image = ''
-        config.background.mode = 'gradient'
+      if (curBg().image === b.file) {
+        curBg().image = ''
+        curBg().mode = 'gradient'
         const radio = document.querySelector('input[name="bgMode"][value="gradient"]')
         if (radio) { radio.checked = true; radio.dispatchEvent(new Event('change')) }
         updateBgImagePreview()
@@ -2123,10 +2164,10 @@ function stripWatermark(dataUrl) {
 }
 
 function applyAiBackground(dataUrl) {
-  config.background.enabled = true
-  config.background.mode = 'image'
-  config.background.image = dataUrl
-  config.background.imageLum = null
+  curBg().enabled = true
+  curBg().mode = 'image'
+  curBg().image = dataUrl
+  curBg().imageLum = null
   const radio = document.querySelector('input[name="bgMode"][value="image"]')
   if (radio) radio.checked = true
   if ($('#bgEnabled')) $('#bgEnabled').checked = true
@@ -2140,7 +2181,7 @@ function applyAiBackground(dataUrl) {
   // 亮度算出来后重渲染一次，让文字颜色/遮罩跟着图片明暗走
   imageLuminance(dataUrl).then((lum) => {
     if (lum == null) return
-    config.background.imageLum = Number(lum.toFixed(3))
+    curBg().imageLum = Number(lum.toFixed(3))
     renderNow()
     refreshLayoutThumbs()
   })
@@ -3051,7 +3092,7 @@ function renderTextureLib() {
     const btn = document.createElement('button')
     btn.type = 'button'
     btn.dataset.grid = t.id
-    btn.className = 'texture-lib-item' + (t.id === (config.background.grid || 'none') ? ' active' : '')
+    btn.className = 'texture-lib-item' + (t.id === (curBg().grid || 'none') ? ' active' : '')
     // 缩略图用真实纹理渲染，所见即所得（单项失败不影响整个列表）
     let thumb = ''
     try {
@@ -3066,7 +3107,7 @@ function renderTextureLib() {
       '<span class="texture-lib-thumb"><img src="' + thumb + '" alt="' + t.name + '"></span>' +
       '<span class="texture-lib-name">' + t.name + '</span>'
     btn.addEventListener('click', () => {
-      config.background.grid = t.id
+      curBg().grid = t.id
       // 只改底纹，绝不动「启用自定义背景」和背景颜色
       grid.querySelectorAll('.texture-lib-item').forEach((b) => b.classList.toggle('active', b === btn))
       scheduleRender()
@@ -3206,6 +3247,7 @@ function setupFrameDrop() {
 
 /* ============ 初始化 ============ */
 async function init() {
+  config.scene = currentScene
   renderTabs('sceneTabs', SCENES, currentScene, pickScene)
   renderTabs('modeTabs', MODES, currentMode, pickMode)
   renderThemeSelect()

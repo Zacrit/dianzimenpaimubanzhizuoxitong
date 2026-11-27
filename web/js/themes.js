@@ -1,5 +1,5 @@
 // 多风格配色主题。每套主题描述背景图、完整卡与座位图所需的颜色。
-import { mixHex } from './utils.js?v=20261127f'
+import { mixHex } from './utils.js?v=20261127g'
 
 export const THEMES = [
   {
