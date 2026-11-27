@@ -5,9 +5,9 @@ import { hardwareIconSvg } from './hardware-icons.js'
 import { resolveTypography, pickColor } from './typography.js'
 import { FONT_OPTIONS } from './fonts.js'
 import { findBackgroundByFile } from './backgrounds.js'
-import { bgBackgroundOf, bgPageOf } from './poster-layouts.js?v=20261127d'
-import { ornamentSvg } from './ornaments.js?v=20261127d'
-import { hexA, hexLum } from './utils.js?v=20261127d'
+import { bgBackgroundOf, bgPageOf } from './poster-layouts.js?v=20261127e'
+import { ornamentSvg } from './ornaments.js?v=20261127e'
+import { hexA, hexLum } from './utils.js?v=20261127e'
 
 let fab = null
 async function F() {

@@ -4,19 +4,19 @@ import { THEMES, resolveTheme } from './themes.js'
 import { HARDWARE_ICONS, hardwareIconSvg } from './hardware-icons.js'
 import { openIconLibrary } from './icon-library.js'
 import { DEFAULT_CONFIG, SCENES, MODES, STATUS_SEMANTICS, defaultOffsets } from './state.js'
-import { createFabricEditor, renderLayoutThumb, texturePreviewDataUrl } from './fabric-editor.js?v=20261127d'
+import { createFabricEditor, renderLayoutThumb, texturePreviewDataUrl } from './fabric-editor.js?v=20261127e'
 import { getBackgrounds, getBackgroundsFor, findBackgroundByFile, addCustomBackground, removeBackground, processBackgroundImage } from './backgrounds.js'
 import { setupImageTool } from './image-tool.js'
 import { setupWatermarkTool } from './watermark-tool.js'
 import { setupVideoTool } from './video-tool.js'
-import { setupComputerCleaner } from './computer-cleaner.js?v=20261127d'
+import { setupComputerCleaner } from './computer-cleaner.js?v=20261127e'
 import { buildChildList, buildTemplatePayload, pushOfficialTemplate, exportTemplateImages, uploadImage } from './esl-template.js'
-import { generateImage, waitMs } from './pollinations.js?v=20261127d'
-import { escapeHtml as escHtml, normalizeHex as toHex, readFileAsDataURL as readAsDataURL, downloadDataUrl } from './utils.js?v=20261127d'
-import { canvasSizeOf, isLandscapeLayout, BLANK_LAYOUTS } from './el.js?v=20261127d'
-import { isBgLayout, bgKeyOf, bgTemplate, bgPageOf, bgPageFor } from './poster-layouts.js?v=20261127d'
-import { ORNAMENTS, ornamentSvg, ornamentName } from './ornaments.js?v=20261127d'
-import { DEFAULT_TYPOGRAPHY } from './typography.js?v=20261127d'
+import { generateImage, waitMs } from './pollinations.js?v=20261127e'
+import { escapeHtml as escHtml, normalizeHex as toHex, readFileAsDataURL as readAsDataURL, downloadDataUrl } from './utils.js?v=20261127e'
+import { canvasSizeOf, isLandscapeLayout, BLANK_LAYOUTS } from './el.js?v=20261127e'
+import { isBgLayout, bgKeyOf, bgTemplate, bgPageOf, bgPageFor } from './poster-layouts.js?v=20261127e'
+import { ORNAMENTS, ornamentSvg, ornamentName } from './ornaments.js?v=20261127e'
+import { DEFAULT_TYPOGRAPHY } from './typography.js?v=20261127e'
 
 // 深拷贝默认配置作为运行时状态
 const config = structuredClone(DEFAULT_CONFIG)
@@ -111,9 +111,10 @@ function ensureSceneHint(anchor, id) {
   return h
 }
 
-// 场景本身是否整幅底图版式场景（这些场景的版式底图固定，背景设置不起作用）
+// 当前是不是「整幅底图版式」：底图随版式固定，背景设置不起作用。
+// 注意按布局判断而不是按场景——餐饮/酒店/固定门牌场景里也能选「空白」画布，那时背景设置要正常可用
 function isBgScene() {
-  return currentScene === 'dining' || currentScene === 'hotel' || currentScene === 'fixed'
+  return isBgLayout(config.layout)
 }
 
 function syncSceneHints() {
@@ -384,6 +385,7 @@ function applyLayout(id) {
   })
   applyBgEnabledUI()
   applyMediaCardUI()
+  syncSceneHints()   // 提示文案跟布局走：整幅版式说「底图固定」，空白画布说「可从这里换底图」
   renderFreeformPanel()
   scheduleRender()
 }

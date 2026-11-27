@@ -19,11 +19,20 @@ const BUILTIN = [
   { id: 'dining-red-bg', name: '红金喜宴底图', file: 'assets/dining/bg-red.jpg', dark: true, builtin: true, scene: 'dining' },
   { id: 'dining-cream-bg', name: '米色茶席底图', file: 'assets/dining/bg-cream.jpg', dark: false, builtin: true, scene: 'dining' },
   { id: 'dining-ink-bg', name: '青蓝水墨底图', file: 'assets/dining/bg-ink.jpg', dark: false, builtin: true, scene: 'dining' },
+  // 餐饮备选：都留空（只有纹理/边角小装饰），适合放自己的文字
+  { id: 'dining-cream-plain-bg', name: '暖米暗纹底图', file: 'assets/dining/bg-cream-plain.jpg', dark: false, builtin: true, scene: 'dining' },
+  { id: 'dining-red-damask-bg', name: '酒红回纹底图', file: 'assets/dining/bg-red-damask.jpg', dark: true, builtin: true, scene: 'dining' },
   // 酒店客房：两套版式底图
   { id: 'hotel-jade-bg', name: '墨绿金客房底图', file: 'assets/hotel/bg-jade.jpg', dark: true, builtin: true, scene: 'hotel' },
   { id: 'hotel-slate-bg', name: '浅灰蓝客房底图', file: 'assets/hotel/bg-slate.jpg', dark: false, builtin: true, scene: 'hotel' },
+  // 酒店备选：夜景 / 暖白大理石，都是大留白
+  { id: 'hotel-night-bg', name: '深蓝夜景底图', file: 'assets/hotel/bg-night.jpg', dark: true, builtin: true, scene: 'hotel' },
+  { id: 'hotel-marble-bg', name: '暖白大理石底图', file: 'assets/hotel/bg-marble.jpg', dark: false, builtin: true, scene: 'hotel' },
   // 固定门牌：部门科室版式底图
-  { id: 'fixed-wood-bg', name: '胡桃木门牌底图', file: 'assets/fixed/bg-wood.jpg', dark: true, builtin: true, scene: 'fixed' }
+  { id: 'fixed-wood-bg', name: '胡桃木门牌底图', file: 'assets/fixed/bg-wood.jpg', dark: true, builtin: true, scene: 'fixed' },
+  // 固定备选：水泥墙 / 黑木
+  { id: 'fixed-concrete-bg', name: '浅灰水泥底图', file: 'assets/fixed/bg-concrete.jpg', dark: false, builtin: true, scene: 'fixed' },
+  { id: 'fixed-wood-dark-bg', name: '黑木细金底图', file: 'assets/fixed/bg-wood-dark.jpg', dark: true, builtin: true, scene: 'fixed' }
 ]
 
 const LS_CUSTOM = 'bp_custom_backgrounds'

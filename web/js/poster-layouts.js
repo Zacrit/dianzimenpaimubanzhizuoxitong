@@ -25,12 +25,11 @@ export function isBgLayout(id) { return !!BY_ID[id] }
 export function bgKeyOf(id) { return BY_ID[id] ? BY_ID[id].key : null }
 
 // 版式自带背景：整幅 800×1280 背景图，不跟「背景设置」走（避免切布局时底色串味）
-// shiftY 用于把背景图里的装饰区往下推，给上方文字让出干净区域
+// 六套底图都是「留空版」：装饰只在四角/边角，中间大片干净区域留给文字，因此统一 zoom 1、不位移
 const BACKGROUNDS = {
-  red: { src: 'assets/dining/bg-red.jpg', shiftY: 0, zoom: 1.02, color: '#5c0a12' },
-  cream: { src: 'assets/dining/bg-cream.jpg', shiftY: 0, zoom: 1.02, color: '#efe6d2' },
-  // 水墨图上半留白、下方山水：放大并下推，让山水从文字区下方开始，顶部也不露底色
-  ink: { src: 'assets/dining/bg-ink.jpg', shiftY: 70, zoom: 1.3, color: '#eef2f2' },
+  red: { src: 'assets/dining/bg-red.jpg', shiftY: 0, zoom: 1, color: '#5c0a12' },
+  cream: { src: 'assets/dining/bg-cream.jpg', shiftY: 0, zoom: 1, color: '#efe6d2' },
+  ink: { src: 'assets/dining/bg-ink.jpg', shiftY: 0, zoom: 1, color: '#eef2f2' },
   jade: { src: 'assets/hotel/bg-jade.jpg', shiftY: 0, zoom: 1, color: '#0d2a22' },
   slate: { src: 'assets/hotel/bg-slate.jpg', shiftY: 0, zoom: 1, color: '#dfe6ee' },
   office: { src: 'assets/fixed/bg-wood.jpg', shiftY: 0, zoom: 1, color: '#2a1b12' }
@@ -139,22 +138,23 @@ function inkPage() {
 /* ---------- 酒店客房 ---------- */
 // 墨绿金：背景右下有金兰花、四角细金框，文字集中在上半与左侧，避开 mid-lower 的花
 function jadePage() {
+  // 底图左上角有一枝金兰花（约占到 y 200），文字整体从花枝下方开始
   return [
-    T('hj-kicker', '客 房', 64, 112, 320, 30, '#d6b577', { name: '顶部小字', charSpacing: 14 }),
-    T('hj-name', '8808', 60, 150, 520, 116, '#f7ecd0', { name: '房号', weight: 600, family: 'SimHei', charSpacing: 6 }),
-    R('hj-pill', 60, 300, 200, 64, 'rgba(255,240,215,0.10)', { name: '状态胶囊', radius: 32, stroke: '#d0ab6a', strokeWidth: 1.5 }),
-    T('hj-status', '入住中', 60, 315, 200, 28, '#f0dcb0', { name: '房间状态', align: 'center' }),
-    R('hj-line', 60, 396, 300, 2, '#c8a464', { name: '标题分隔线', opacity: 0.9 }),
-    T('hj-topic', '行政大床房', 60, 428, 560, 46, '#f7ecd0', { name: '房型', weight: 500, charSpacing: 4 }),
-    T('hj-lbl-wifi', 'WiFi', 60, 550, 150, 26, '#b6c4ae', { name: 'WiFi 标签', charSpacing: 2 }),
-    T('hj-val-wifi', 'Room-8808', 200, 540, 240, 32, '#f6e9cc', { name: 'WiFi 名称', align: 'right', weight: 500, family: 'SimHei' }),
-    R('hj-line2', 60, 596, 380, 1, 'rgba(208,171,106,0.35)', { name: '分隔线一' }),
-    T('hj-lbl-out', '退房时间', 60, 620, 150, 26, '#b6c4ae', { name: '退房时间标签', charSpacing: 2 }),
-    T('hj-val-out', '12:00 前', 200, 610, 240, 32, '#f6e9cc', { name: '退房时间', align: 'right', weight: 500, family: 'SimHei' }),
-    R('hj-line3', 60, 666, 380, 1, 'rgba(208,171,106,0.35)', { name: '分隔线二' }),
-    T('hj-lbl-tel', '前台分机', 60, 690, 150, 26, '#b6c4ae', { name: '前台分机标签', charSpacing: 2 }),
-    T('hj-val-tel', '8888', 200, 680, 240, 32, '#f6e9cc', { name: '前台分机', align: 'right', weight: 500, family: 'SimHei' }),
-    R('hj-line4', 60, 736, 380, 1, 'rgba(208,171,106,0.35)', { name: '分隔线三' })
+    T('hj-kicker', '客 房', 64, 222, 320, 30, '#d6b577', { name: '顶部小字', charSpacing: 14 }),
+    T('hj-name', '8808', 60, 260, 520, 116, '#f7ecd0', { name: '房号', weight: 600, family: 'SimHei', charSpacing: 6 }),
+    R('hj-pill', 60, 410, 200, 64, 'rgba(255,240,215,0.10)', { name: '状态胶囊', radius: 32, stroke: '#d0ab6a', strokeWidth: 1.5 }),
+    T('hj-status', '入住中', 60, 425, 200, 28, '#f9eed2', { name: '房间状态', align: 'center', weight: 500 }),
+    R('hj-line', 60, 506, 300, 2, '#c8a464', { name: '标题分隔线', opacity: 0.9 }),
+    T('hj-topic', '行政大床房', 60, 538, 560, 46, '#f7ecd0', { name: '房型', weight: 500, charSpacing: 4 }),
+    T('hj-lbl-wifi', 'WiFi', 60, 660, 150, 26, '#b6c4ae', { name: 'WiFi 标签', charSpacing: 2 }),
+    T('hj-val-wifi', 'Room-8808', 200, 650, 240, 32, '#f6e9cc', { name: 'WiFi 名称', align: 'right', weight: 500, family: 'SimHei' }),
+    R('hj-line2', 60, 706, 380, 1, 'rgba(208,171,106,0.35)', { name: '分隔线一' }),
+    T('hj-lbl-out', '退房时间', 60, 730, 150, 26, '#b6c4ae', { name: '退房时间标签', charSpacing: 2 }),
+    T('hj-val-out', '12:00 前', 200, 720, 240, 32, '#f6e9cc', { name: '退房时间', align: 'right', weight: 500, family: 'SimHei' }),
+    R('hj-line3', 60, 776, 380, 1, 'rgba(208,171,106,0.35)', { name: '分隔线二' }),
+    T('hj-lbl-tel', '前台分机', 60, 800, 150, 26, '#b6c4ae', { name: '前台分机标签', charSpacing: 2 }),
+    T('hj-val-tel', '8888', 200, 790, 240, 32, '#f6e9cc', { name: '前台分机', align: 'right', weight: 500, family: 'SimHei' }),
+    R('hj-line4', 60, 846, 380, 1, 'rgba(208,171,106,0.35)', { name: '分隔线三' })
   ]
 }
 
