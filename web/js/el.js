@@ -7,13 +7,30 @@ export const DPI = 72
 export const LANDSCAPE_WIDTH = 1280
 export const LANDSCAPE_HEIGHT = 800
 
+// 空白布局：竖屏 / 横屏各一个，画布上不放任何元素（背景仍由「背景设置」决定）
+// 整幅底图版式（餐饮 3 套 / 酒店 2 套 / 固定门牌 1 套）与空白画布同构：元素都是自由元素，
+// 所以同样走这套「可自由编辑」的路径（背景图由 poster-layouts.js 提供）
+export const BLANK_LAYOUTS = [
+  'blank', 'blank-landscape',
+  'dining-red', 'dining-cream', 'dining-ink',
+  'hotel-jade', 'hotel-slate', 'fixed-office'
+]
+
+/**
+ * 判断布局是否属于横屏方向（横屏布局 + 横屏空白）
+ * @param {string} layout 布局 id
+ */
+export function isLandscapeLayout(layout) {
+  return layout === 'landscape' || layout === 'blank-landscape'
+}
+
 /**
  * 按布局返回画布尺寸。竖屏布局沿用平台 800×1280，横屏布局为 1280×800。
  * @param {string} layout 布局 id
  * @returns {{w:number,h:number}} 画布宽高
  */
 export function canvasSizeOf(layout) {
-  return layout === 'landscape'
+  return isLandscapeLayout(layout)
     ? { w: LANDSCAPE_WIDTH, h: LANDSCAPE_HEIGHT }
     : { w: CARD_WIDTH, h: CARD_HEIGHT }
 }

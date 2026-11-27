@@ -24,12 +24,17 @@ export const DEFAULT_TYPOGRAPHY = {
     // 机号标识样式与颜色
     machineStyle: 'solid',
     machineColor: '#e53e3e',
-    // 各元素文字加粗
+    // 各元素文字加粗（保留旧字段，兼容此前的配置与平台模板导出）
     titleBold: true,
     subtitleBold: false,
     labelBold: false,
     valueBold: false,
-    machineBold: true
+    machineBold: true,
+    // 各元素字重（100–900，400 常规 / 700 加粗）；未填时按上面的加粗布尔值推导
+    titleWeight: 700,
+    subtitleWeight: 400,
+    labelWeight: 400,
+    valueWeight: 600
 }
 
 // 独立偏移的允许范围
@@ -85,8 +90,19 @@ export function resolveTypography(config) {
         subtitleBold: bool(t.subtitleBold, false),
         labelBold: bool(t.labelBold, false),
         valueBold: bool(t.valueBold, false),
-        machineBold: bool(t.machineBold, true)
+        machineBold: bool(t.machineBold, true),
+        // 字重：显式填了就用，没填按旧版「加粗」布尔推导，保证老配置看起来不变
+        titleWeight: weight(t.titleWeight, bool(t.titleBold, true), DEFAULT_TYPOGRAPHY.titleWeight),
+        subtitleWeight: weight(t.subtitleWeight, bool(t.subtitleBold, false), DEFAULT_TYPOGRAPHY.subtitleWeight),
+        labelWeight: weight(t.labelWeight, bool(t.labelBold, false), DEFAULT_TYPOGRAPHY.labelWeight),
+        valueWeight: weight(t.valueWeight, bool(t.valueBold, false), DEFAULT_TYPOGRAPHY.valueWeight)
     }
+}
+
+function weight(value, bold, boldFallback) {
+    const n = num(value, null, 100, 900)
+    if (n !== null) return Math.round(n / 100) * 100
+    return bold ? 700 : boldFallback
 }
 
 function bool(value, fallback) {

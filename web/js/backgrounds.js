@@ -1,20 +1,29 @@
-// 背景图素材库：网吧/电竞主题，纯背景（无文字），800×1280
+// 背景图素材库：按场景分类（scene 字段）。网吧/电竞一堆，餐饮包厢三张整幅底图。
 // 内置 + 用户上传（localStorage 持久化），支持删除。纯前端无后端。
 // file：内置为相对 web 根路径；用户上传为 dataURL。dark 标记背景深浅，决定正文文字明暗。
 const BUILTIN = [
-  { id: 'cyber-hall', name: '电竞馆', file: 'assets/backgrounds/cyber-hall.jpg', dark: true, builtin: true },
-  { id: 'neon-frame', name: '霓虹边框', file: 'assets/backgrounds/neon-frame.jpg', dark: true, builtin: true },
-  { id: 'neon-cyan', name: '青蓝光轨', file: 'assets/backgrounds/neon-cyan.jpg', dark: true, builtin: true },
-  { id: 'neon-pink', name: '紫粉霓虹', file: 'assets/backgrounds/neon-pink.jpg', dark: true, builtin: true },
-  { id: 'neon-gold', name: '蓝金光轨', file: 'assets/backgrounds/neon-gold.jpg', dark: true, builtin: true },
-  { id: 'yellow', name: '明黄休闲', file: 'assets/backgrounds/yellow.jpg', dark: false, builtin: true },
-  { id: 'blue-cafe', name: '蓝色网吧', file: 'assets/backgrounds/blue-cafe.jpg', dark: true, builtin: true },
-  { id: 'cyan-trail', name: '青色光轨', file: 'assets/backgrounds/cyan-trail.jpg', dark: true, builtin: true },
-  { id: 'grid-gold', name: '黑金战士', file: 'assets/backgrounds/grid-gold.jpg', dark: true, builtin: true },
-  { id: 'grid-cyan', name: '青蓝战士', file: 'assets/backgrounds/grid-cyan.jpg', dark: true, builtin: true },
-  { id: 'grid-fire', name: '赤焰战士', file: 'assets/backgrounds/grid-fire.jpg', dark: true, builtin: true },
-  { id: 'cartoon-pink-deck', name: '粉色露台', file: 'assets/backgrounds/cartoon-pink-deck.jpg', dark: false, builtin: true },
-  { id: 'cartoon-pink-blank', name: '粉色留白', file: 'assets/backgrounds/cartoon-pink-blank.jpg', dark: false, builtin: true }
+  { id: 'cyber-hall', name: '电竞馆', file: 'assets/backgrounds/cyber-hall.jpg', dark: true, builtin: true, scene: 'esports' },
+  { id: 'neon-frame', name: '霓虹边框', file: 'assets/backgrounds/neon-frame.jpg', dark: true, builtin: true, scene: 'esports' },
+  { id: 'neon-cyan', name: '青蓝光轨', file: 'assets/backgrounds/neon-cyan.jpg', dark: true, builtin: true, scene: 'esports' },
+  { id: 'neon-pink', name: '紫粉霓虹', file: 'assets/backgrounds/neon-pink.jpg', dark: true, builtin: true, scene: 'esports' },
+  { id: 'neon-gold', name: '蓝金光轨', file: 'assets/backgrounds/neon-gold.jpg', dark: true, builtin: true, scene: 'esports' },
+  { id: 'yellow', name: '明黄休闲', file: 'assets/backgrounds/yellow.jpg', dark: false, builtin: true, scene: 'esports' },
+  { id: 'blue-cafe', name: '蓝色网吧', file: 'assets/backgrounds/blue-cafe.jpg', dark: true, builtin: true, scene: 'esports' },
+  { id: 'cyan-trail', name: '青色光轨', file: 'assets/backgrounds/cyan-trail.jpg', dark: true, builtin: true, scene: 'esports' },
+  { id: 'grid-gold', name: '黑金战士', file: 'assets/backgrounds/grid-gold.jpg', dark: true, builtin: true, scene: 'esports' },
+  { id: 'grid-cyan', name: '青蓝战士', file: 'assets/backgrounds/grid-cyan.jpg', dark: true, builtin: true, scene: 'esports' },
+  { id: 'grid-fire', name: '赤焰战士', file: 'assets/backgrounds/grid-fire.jpg', dark: true, builtin: true, scene: 'esports' },
+  { id: 'cartoon-pink-deck', name: '粉色露台', file: 'assets/backgrounds/cartoon-pink-deck.jpg', dark: false, builtin: true, scene: 'esports' },
+  { id: 'cartoon-pink-blank', name: '粉色留白', file: 'assets/backgrounds/cartoon-pink-blank.jpg', dark: false, builtin: true, scene: 'esports' },
+  // 餐饮包厢：三套版式的整幅底图（无文字），可直接当自定义底图用
+  { id: 'dining-red-bg', name: '红金喜宴底图', file: 'assets/dining/bg-red.jpg', dark: true, builtin: true, scene: 'dining' },
+  { id: 'dining-cream-bg', name: '米色茶席底图', file: 'assets/dining/bg-cream.jpg', dark: false, builtin: true, scene: 'dining' },
+  { id: 'dining-ink-bg', name: '青蓝水墨底图', file: 'assets/dining/bg-ink.jpg', dark: false, builtin: true, scene: 'dining' },
+  // 酒店客房：两套版式底图
+  { id: 'hotel-jade-bg', name: '墨绿金客房底图', file: 'assets/hotel/bg-jade.jpg', dark: true, builtin: true, scene: 'hotel' },
+  { id: 'hotel-slate-bg', name: '浅灰蓝客房底图', file: 'assets/hotel/bg-slate.jpg', dark: false, builtin: true, scene: 'hotel' },
+  // 固定门牌：部门科室版式底图
+  { id: 'fixed-wood-bg', name: '胡桃木门牌底图', file: 'assets/fixed/bg-wood.jpg', dark: true, builtin: true, scene: 'fixed' }
 ]
 
 const LS_CUSTOM = 'bp_custom_backgrounds'
@@ -33,12 +42,17 @@ function writeLS(key, val) {
 // 当前完整素材库 = 内置（未被删除）+ 用户上传
 /**
  * 当前可用背景图 = 内置（未被删除）+ 用户上传（localStorage 持久化）。
- * @returns {Array<{id: string, name: string, file: string, dark: boolean, builtin?: boolean}>}
+ * @returns {Array<{id: string, name: string, file: string, dark: boolean, scene: string, builtin?: boolean}>}
  */
 export function getBackgrounds() {
   const removed = readLS(LS_REMOVED, [])
-  const custom = readLS(LS_CUSTOM, [])
+  const custom = readLS(LS_CUSTOM, []).map((b) => Object.assign({ scene: 'esports' }, b))
   return [...BUILTIN.filter((b) => !removed.includes(b.id)), ...custom]
+}
+
+// 只取某个场景的背景图；历史上传图没有 scene 字段时按网吧归（老素材都是网吧做的）
+export function getBackgroundsFor(scene) {
+  return getBackgrounds().filter((b) => (b.scene || 'esports') === scene)
 }
 
 export function findBackground(id) {

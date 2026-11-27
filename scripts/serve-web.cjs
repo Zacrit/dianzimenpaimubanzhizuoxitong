@@ -255,6 +255,85 @@ async function handleUploadImage(p) {
   }
 }
 
+// 读取门牌后台机位列表（RuoYi 分页接口），把所有页拼成一份数组
+async function handleListComputers(p) {
+  const baseUrl = normalizeBase(p.baseUrl)
+  const token = String(p.token || '')
+  const cookie = String(p.cookie || '')
+  if (!baseUrl) throw new Error('缺少平台地址')
+  if (!token) throw new Error('缺少登录 token，请先登录')
+  const rows = []
+  let total = 0
+  const pageSize = Math.max(1, Math.min(200, Number(p.pageSize) || 100))
+  for (let pageNum = 1; pageNum <= 20; pageNum++) {
+    const resp = await requestJson(
+      baseUrl + '/api/iot/internetBarComputer/list?pageNum=' + pageNum + '&pageSize=' + pageSize,
+      {
+        method: 'GET',
+        headers: {
+          Accept: 'application/json, text/plain, */*',
+          Authorization: 'Bearer ' + token,
+          Cookie: cookie + (token ? (cookie ? '; Admin-Token=' + token : 'Admin-Token=' + token) : ''),
+          Origin: baseUrl,
+          Referer: baseUrl + '/computer'
+        }
+      }
+    )
+    const json = resp.json || {}
+    if (!(resp.status >= 200 && resp.status < 300) || !jsonOk(json)) {
+      return {
+        ok: false,
+        status: resp.status,
+        message: json.msg || json.message || ('读取机位列表失败（HTTP ' + resp.status + '）'),
+        rows: [], total: 0
+      }
+    }
+    const list = Array.isArray(json.rows) ? json.rows : (Array.isArray(json.data) ? json.data : [])
+    total = Number(json.total) || total
+    list.forEach((r) => rows.push(r))
+    if (list.length === 0 || rows.length >= total) break
+  }
+  return {
+    ok: true,
+    total: total || rows.length,
+    rows,
+    message: '读取成功'
+  }
+}
+
+// 删除单个机位：DELETE /api/iot/internetBarComputer/{id}
+async function handleDeleteComputer(p) {
+  const baseUrl = normalizeBase(p.baseUrl)
+  const token = String(p.token || '')
+  const cookie = String(p.cookie || '')
+  const id = String(p.id == null ? '' : p.id).trim()
+  if (!baseUrl) throw new Error('缺少平台地址')
+  if (!token) throw new Error('缺少登录 token，请先登录')
+  if (!/^\d+$/.test(id)) throw new Error('机位 id 不合法：' + id)
+  const resp = await requestJson(
+    baseUrl + '/api/iot/internetBarComputer/' + id,
+    {
+      method: 'DELETE',
+      headers: {
+        Accept: 'application/json, text/plain, */*',
+        Authorization: 'Bearer ' + token,
+        Cookie: cookie + (token ? (cookie ? '; Admin-Token=' + token : 'Admin-Token=' + token) : ''),
+        Origin: baseUrl,
+        Referer: baseUrl + '/computer'
+      }
+    }
+  )
+  const json = resp.json || {}
+  const ok = resp.status >= 200 && resp.status < 300 && jsonOk(json)
+  return {
+    ok,
+    status: resp.status,
+    id,
+    message: ok ? (json.msg || '删除成功') : (json.msg || json.message || ('删除失败（HTTP ' + resp.status + '）')),
+    raw: json
+  }
+}
+
 async function handleApi(req, res) {
   const send = (code, obj) => {
     res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache' })
@@ -275,6 +354,14 @@ async function handleApi(req, res) {
     }
     if (req.url === '/local-api/upload-image' && req.method === 'POST') {
       const result = await handleUploadImage(payload)
+      return send(200, result)
+    }
+    if (req.url === '/local-api/computers' && req.method === 'POST') {
+      const result = await handleListComputers(payload)
+      return send(200, result)
+    }
+    if (req.url === '/local-api/delete-computer' && req.method === 'POST') {
+      const result = await handleDeleteComputer(payload)
       return send(200, result)
     }
     if (req.url === '/local-api/info' && req.method === 'GET') {
@@ -324,5 +411,5 @@ server.listen(port, '0.0.0.0', () => {
       if (n && n.family === 'IPv4' && !n.internal) console.log('局域网访问地址: http://' + n.address + ':' + port)
     })
   })
-  console.log('门牌后台接口代理: POST /local-api/login、POST /local-api/upload-image、POST /local-api/upload-template')
+  console.log('门牌后台接口代理: POST /local-api/login、POST /local-api/upload-image、POST /local-api/upload-template、POST /local-api/computers、POST /local-api/delete-computer')
 })

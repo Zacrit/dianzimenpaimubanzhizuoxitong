@@ -1,11 +1,13 @@
 // 基于 Fabric.js 的门牌渲染与预览编辑器：布局渲染（模块级，可复用）+ 画布内编辑/拖拽 + 原始尺寸导出 + 布局缩略图
-import { CARD_WIDTH, CARD_HEIGHT, LANDSCAPE_WIDTH, LANDSCAPE_HEIGHT, canvasSizeOf } from './el.js'
+import { CARD_WIDTH, CARD_HEIGHT, LANDSCAPE_WIDTH, LANDSCAPE_HEIGHT, canvasSizeOf, BLANK_LAYOUTS, isLandscapeLayout } from './el.js'
 import { resolveTheme } from './themes.js'
 import { hardwareIconSvg } from './hardware-icons.js'
 import { resolveTypography, pickColor } from './typography.js'
 import { FONT_OPTIONS } from './fonts.js'
 import { findBackgroundByFile } from './backgrounds.js'
-import { hexA, hexLum } from './utils.js?v=20261122b6'
+import { bgBackgroundOf, bgPageOf } from './poster-layouts.js?v=20261127d'
+import { ornamentSvg } from './ornaments.js?v=20261127d'
+import { hexA, hexLum } from './utils.js?v=20261127d'
 
 let fab = null
 async function F() {
@@ -42,7 +44,10 @@ function baseTextProps(meta) {
     transparentCorners: false,
     _meta: meta || null,
     selectable: !!meta,
-    evented: true
+    evented: true,
+    // 文字不用对象缓存：预览缩放时（尤其是缩小到 45%）缓存位图会被重采样变糊，
+    // 直接让字形按最终显示尺寸栅格化，边缘才清晰
+    objectCaching: false
   }
 }
 
@@ -50,7 +55,7 @@ function makeText(str, o) {
   const t = new fab.IText(String(str == null ? '' : str), {
     left: o.left, top: o.top,
     fontSize: o.size, fill: o.color, fontFamily: o.family,
-    fontWeight: o.bold ? '700' : '400',
+    fontWeight: String(o.weight || (o.bold ? 700 : 400)),
     originX: o.originX || 'left', originY: o.originY || 'top',
     shadow: o.shadow ? new fab.Shadow({ color: o.shadow, blur: 6, offsetX: 0, offsetY: 2 }) : null,
     ...baseTextProps(o.meta)
@@ -640,7 +645,7 @@ async function makeRow(item, idx, o) {
   objs.push(makeText(item.label || '', {
     left: labelBaseX + rowOff(item, 'label').x,
     top: labelBaseY + rowOff(item, 'label').y,
-    size: typo.labelSize, bold: framed ? true : typo.labelBold, color: framed ? o.frame.color : o.labelColor, family: o.family,
+    size: typo.labelSize, bold: framed ? true : typo.labelBold, weight: framed ? 700 : typo.labelWeight, color: framed ? o.frame.color : o.labelColor, family: o.family,
     meta: { scope: 'label', index: idx, baseLeft: labelBaseX, baseTop: labelBaseY }
   }))
   // 值列：套框时按行宽比例右移，落在分隔条右侧的白底
@@ -651,7 +656,7 @@ async function makeRow(item, idx, o) {
   objs.push(makeText(item.value || '', {
     left: valueBaseX + rowOff(item, 'value').x,
     top: valueBaseY + rowOff(item, 'value').y,
-    size: typo.valueSize, bold: framed ? false : typo.valueBold, color: framed ? o.frame.color : o.valueColor, family: o.family,
+    size: typo.valueSize, bold: framed ? false : typo.valueBold, weight: framed ? 400 : typo.valueWeight, color: framed ? o.frame.color : o.valueColor, family: o.family,
     meta: { scope: 'value', index: idx, baseLeft: valueBaseX, baseTop: valueBaseY }
   }))
   return objs
@@ -743,7 +748,7 @@ async function buildClassicLike(config, theme, typo, layout) {
     objs.push(makeRect({ left: ml, top: my + mh - 170, w: mw, h: 170, fill: gradient(0, 0, 0, 170, 'rgba(0,0,0,0)', 'rgba(0,0,0,0.68)') }))
     objs.push(makeText(config.roomName || '', {
       left: ml + mw / 2 + typo.titleX, top: my + mh - 34 - typo.titleSize + typo.titleY,
-      size: typo.titleSize, bold: typo.titleBold, color: pickColor(typo.titleColor, '#ffffff'),
+      size: typo.titleSize, bold: typo.titleBold, weight: typo.titleWeight, color: pickColor(typo.titleColor, '#ffffff'),
       family: typo.fontFamily, originX: 'center', shadow: 'rgba(0,0,0,0.45)',
       meta: { scope: 'title', baseLeft: ml + mw / 2, baseTop: my + mh - 34 - typo.titleSize }
     }))
@@ -751,7 +756,7 @@ async function buildClassicLike(config, theme, typo, layout) {
     objs.push(makeRect({ left: 0, top: 0, w: CARD_WIDTH, h: 400, fill: gradient(0, 0, CARD_WIDTH, 400, theme.primaryDark, theme.accent, theme.primary) }))
     objs.push(makeText(config.roomName || '', {
       left: CARD_WIDTH / 2 + typo.titleX, top: 200 + typo.titleY,
-      size: typo.titleSize, bold: typo.titleBold, color: pickColor(typo.titleColor, '#ffffff'),
+      size: typo.titleSize, bold: typo.titleBold, weight: typo.titleWeight, color: pickColor(typo.titleColor, '#ffffff'),
       family: typo.fontFamily, originX: 'center', originY: 'center', shadow: 'rgba(0,0,0,0.35)',
       meta: { scope: 'title', baseLeft: CARD_WIDTH / 2, baseTop: 200 }
     }))
@@ -759,7 +764,7 @@ async function buildClassicLike(config, theme, typo, layout) {
   let y = my + mh + 28 + typo.vOffset
   objs.push(makeText(config.subtitle || '', {
     left: CARD_WIDTH / 2 + typo.subtitleX, top: y + typo.subtitleY,
-    size: typo.subtitleSize, bold: typo.subtitleBold, color: pickColor(typo.subtitleColor, onDarkBg(config, theme) ? '#c7d2e0' : theme.primary),
+    size: typo.subtitleSize, bold: typo.subtitleBold, weight: typo.subtitleWeight, color: pickColor(typo.subtitleColor, onDarkBg(config, theme) ? '#c7d2e0' : theme.primary),
     family: typo.fontFamily, originX: 'center',
     meta: { scope: 'subtitle', baseLeft: CARD_WIDTH / 2, baseTop: y }
   }))
@@ -801,14 +806,14 @@ async function buildMediaCard(config, theme, typo) {
   const subOnPhoto = photo && photo.dark ? '#e2ecf8' : theme.accent
   objs.push(makeText(config.roomName || '', {
     left: CARD_WIDTH / 2 + typo.titleX, top: y + typo.titleY,
-    size: typo.titleSize, bold: typo.titleBold, color: pickColor(typo.titleColor, titleOnPhoto),
+    size: typo.titleSize, bold: typo.titleBold, weight: typo.titleWeight, color: pickColor(typo.titleColor, titleOnPhoto),
     family: typo.fontFamily, originX: 'center', shadow: photo && photo.dark ? 'rgba(0,0,0,0.45)' : null,
     meta: { scope: 'title', baseLeft: CARD_WIDTH / 2, baseTop: y }
   }))
   y += typo.titleSize * 1.2 + 6
   objs.push(makeText(config.subtitle || '', {
     left: CARD_WIDTH / 2 + typo.subtitleX, top: y + typo.subtitleY,
-    size: typo.subtitleSize, bold: typo.subtitleBold, color: pickColor(typo.subtitleColor, subOnPhoto),
+    size: typo.subtitleSize, bold: typo.subtitleBold, weight: typo.subtitleWeight, color: pickColor(typo.subtitleColor, subOnPhoto),
     family: typo.fontFamily, originX: 'center',
     meta: { scope: 'subtitle', baseLeft: CARD_WIDTH / 2, baseTop: y }
   }))
@@ -866,13 +871,13 @@ async function buildLandscape(config, theme, typo) {
   objs.push(makeText('TECH CONFIG', { left: rightL, top: 60, size: 14, color: theme.accent, bold: true, family, meta: null }))
   objs.push(makeText(config.roomName || '', {
     left: rightL + typo.titleX, top: 84 + typo.titleY,
-    size: typo.titleSize, bold: typo.titleBold, color: pickColor(typo.titleColor, theme.accent), family,
+    size: typo.titleSize, bold: typo.titleBold, weight: typo.titleWeight, color: pickColor(typo.titleColor, theme.accent), family,
     meta: { scope: 'title', baseLeft: rightL, baseTop: 84 }
   }))
   const subY = 84 + typo.titleSize * 1.2 + 14
   objs.push(makeText(config.subtitle || '', {
     left: rightL + typo.subtitleX, top: subY + typo.subtitleY,
-    size: typo.subtitleSize, bold: typo.subtitleBold, color: pickColor(typo.subtitleColor, '#9fb2cc'), family,
+    size: typo.subtitleSize, bold: typo.subtitleBold, weight: typo.subtitleWeight, color: pickColor(typo.subtitleColor, '#9fb2cc'), family,
     meta: { scope: 'subtitle', baseLeft: rightL, baseTop: subY }
   }))
   const lineY = subY + typo.subtitleSize * 1.2 + 22
@@ -901,14 +906,14 @@ async function buildMediaBg(config, theme, typo) {
   let y = 46
   objs.push(makeText(config.roomName || '', {
     left: CARD_WIDTH / 2 + typo.titleX, top: y + typo.titleY,
-    size: typo.titleSize, bold: typo.titleBold, color: pickColor(typo.titleColor, '#ffffff'),
+    size: typo.titleSize, bold: typo.titleBold, weight: typo.titleWeight, color: pickColor(typo.titleColor, '#ffffff'),
     family: typo.fontFamily, originX: 'center', shadow: 'rgba(0,0,0,0.5)',
     meta: { scope: 'title', baseLeft: CARD_WIDTH / 2, baseTop: y }
   }))
   y += typo.titleSize * 1.2 + 22 + typo.vOffset
   objs.push(makeText(config.subtitle || '', {
     left: CARD_WIDTH / 2 + typo.subtitleX, top: y + typo.subtitleY,
-    size: typo.subtitleSize, bold: typo.subtitleBold, color: pickColor(typo.subtitleColor, '#e8eef7'),
+    size: typo.subtitleSize, bold: typo.subtitleBold, weight: typo.subtitleWeight, color: pickColor(typo.subtitleColor, '#e8eef7'),
     family: typo.fontFamily, originX: 'center',
     meta: { scope: 'subtitle', baseLeft: CARD_WIDTH / 2, baseTop: y }
   }))
@@ -925,14 +930,14 @@ async function buildCompact(config, theme, typo) {
   let y = 52
   objs.push(makeText(config.roomName || '', {
     left: CARD_WIDTH / 2 + typo.titleX, top: y + typo.titleY,
-    size: typo.titleSize, bold: typo.titleBold, color: pickColor(typo.titleColor, onDarkBg(config, theme) ? '#ffffff' : theme.primary),
+    size: typo.titleSize, bold: typo.titleBold, weight: typo.titleWeight, color: pickColor(typo.titleColor, onDarkBg(config, theme) ? '#ffffff' : theme.primary),
     family: typo.fontFamily, originX: 'center',
     meta: { scope: 'title', baseLeft: CARD_WIDTH / 2, baseTop: y }
   }))
   y += typo.titleSize * 1.2 + 24 + typo.vOffset
   objs.push(makeText(config.subtitle || '', {
     left: CARD_WIDTH / 2 + typo.subtitleX, top: y + typo.subtitleY,
-    size: typo.subtitleSize, bold: typo.subtitleBold, color: pickColor(typo.subtitleColor, onDarkBg(config, theme) ? '#c7d2e0' : theme.primary),
+    size: typo.subtitleSize, bold: typo.subtitleBold, weight: typo.subtitleWeight, color: pickColor(typo.subtitleColor, onDarkBg(config, theme) ? '#c7d2e0' : theme.primary),
     family: typo.fontFamily, originX: 'center',
     meta: { scope: 'subtitle', baseLeft: CARD_WIDTH / 2, baseTop: y }
   }))
@@ -961,13 +966,13 @@ async function buildTechCard(config, theme, typo) {
 
   objs.push(makeText(config.roomName || '', {
     left: L + typo.titleX, top: 44 + 22 + typo.titleY,
-    size: typo.titleSize, bold: typo.titleBold, color: pickColor(typo.titleColor, theme.accent), family,
+    size: typo.titleSize, bold: typo.titleBold, weight: typo.titleWeight, color: pickColor(typo.titleColor, theme.accent), family,
     meta: { scope: 'title', baseLeft: L, baseTop: 44 + 22 }
   }))
   const subY = 44 + 22 + typo.titleSize * 1.2 + 12
   objs.push(makeText(config.subtitle || '', {
     left: L + typo.subtitleX, top: subY + typo.subtitleY,
-    size: typo.subtitleSize, bold: typo.subtitleBold, color: pickColor(typo.subtitleColor, theme.accent), family,
+    size: typo.subtitleSize, bold: typo.subtitleBold, weight: typo.subtitleWeight, color: pickColor(typo.subtitleColor, theme.accent), family,
     meta: { scope: 'subtitle', baseLeft: L, baseTop: subY }
   }))
   const lineY = subY + typo.subtitleSize * 1.2 + 24
@@ -1037,6 +1042,25 @@ async function buildTechCard(config, theme, typo) {
 /* ============ 背景（操作传入的 canvas，支持渐变/纯色/图片） ============ */
 async function applyBackground(canvas, config, layout, size) {
   const sz = size || { w: CARD_WIDTH, h: CARD_HEIGHT }
+  // 整幅底图版式：背景是版式自带的整幅图，不跟「背景设置」走（切布局时底色才不会串味）
+  const dinBg = bgBackgroundOf(layout)
+  if (dinBg) {
+    canvas.backgroundColor = dinBg.color || '#ffffff'
+    canvas.backgroundImage = null
+    try {
+      const dimg = await fab.FabricImage.fromURL(dinBg.src)
+      const scale = Math.max(sz.w / dimg.width, sz.h / dimg.height) * (dinBg.zoom || 1)
+      const dw = dimg.width * scale
+      const dh = dimg.height * scale
+      dimg.set({
+        left: (sz.w - dw) / 2,
+        top: (sz.h - dh) / 2 + (dinBg.shiftY || 0),
+        scaleX: scale, scaleY: scale, originX: 'left', originY: 'top'
+      })
+      canvas.backgroundImage = dimg
+    } catch (e) { /* 加载失败时用底色兜底 */ }
+    return
+  }
   const theme = resolveTheme(config.themeId, config.themeOverrides)
   const bg = config.background || {}
   // 「科技卡片」「横屏」深色底属于布局本身；其他布局的底色只由「背景设置」决定，
@@ -1226,8 +1250,186 @@ function photoScrim(config, fromTop) {
   return r
 }
 
+/* ============ 自由编辑元素（空白布局：用户自己往里放东西） ============ */
+function freeSelectProps(meta, extra) {
+  return Object.assign({
+    hasControls: false,
+    hasBorders: true,
+    borderColor: '#2b7de9',
+    borderScaleFactor: 1.4,
+    cornerColor: '#ffffff',
+    cornerStrokeColor: '#2b7de9',
+    cornerStyle: 'circle',
+    cornerSize: 14,
+    transparentCorners: false,
+    lockRotation: true,
+    lockScalingFlip: true,
+    padding: 2,
+    _meta: meta,
+    selectable: true,
+    evented: true,
+    objectCaching: false
+  }, extra || {})
+}
+
+function freeMeta(el, extra) {
+  return Object.assign({ scope: 'free', id: el.id, type: el.type }, extra || {})
+}
+
+function freeAlpha(el) {
+  const a = Number(el.opacity)
+  return Number.isFinite(a) ? Math.max(0, Math.min(1, a)) : 1
+}
+
+function freeTextObject(el, family) {
+  // 用 Textbox：宽度固定、可换行、可左/中/右对齐，最接近设计工具里的「文本框」
+  const t = new fab.Textbox(String(el.text == null ? '' : el.text), {
+    left: Number(el.x) || 0, top: Number(el.y) || 0,
+    width: Math.max(40, Number(el.w) || 420),
+    fontSize: Math.max(8, Number(el.size) || 32),
+    fontWeight: String(el.weight || 400),
+    fontFamily: family || 'SimHei',
+    fill: el.color || '#1c2b45',
+    textAlign: el.align || 'left',
+    lineHeight: Math.max(0.8, Number(el.lineHeight) || 1.25),
+    charSpacing: Number(el.charSpacing) || 0,
+    originX: 'left', originY: 'top',
+    ...freeSelectProps(freeMeta(el, { baseLeft: Number(el.x) || 0, baseTop: Number(el.y) || 0, baseW: Number(el.w) || 420 }))
+  })
+  t.set({ opacity: freeAlpha(el) })
+  return t
+}
+
+async function freeIconObject(el) {
+  const size = Math.round(Math.max(20, Math.min(600, Number(el.size) || 96)))
+  const radius = Math.max(0, Math.min(size / 2, Number(el.radius) == null ? Math.round(size * 0.22) : Number(el.radius)))
+  const tile = el.fill === 'none' ? null : (el.fill || '#2b7de9')
+  const parts = []
+  if (tile) {
+    parts.push(new fab.Rect({
+      left: 0, top: 0, width: size, height: size, rx: radius, ry: radius,
+      fill: tile, originX: 'left', originY: 'top'
+    }))
+  }
+  const inner = Math.round(size * (tile ? 0.52 : 0.9))
+  let glyph = null
+  try {
+    // 纹样素材走自己的 SVG；硬件图标走原图标库
+    const svg = ornamentSvg(el.iconId, {
+      size: inner,
+      color: el.iconColor || (tile ? '#ffffff' : '#2b7de9')
+    }) || hardwareIconSvg(el.iconId, {
+      size: inner,
+      color: el.iconColor || (tile ? '#ffffff' : '#2b7de9'),
+      variant: el.iconVariant || 'line',
+      cutout: tile || '#ffffff'
+    })
+    if (svg) {
+      const img = await fab.FabricImage.fromURL('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg))
+      img.scaleToWidth(inner)
+      if (img.getScaledHeight() > inner) img.scaleToHeight(inner)
+      img.set({
+        left: Math.round((size - img.getScaledWidth()) / 2),
+        top: Math.round((size - img.getScaledHeight()) / 2),
+        originX: 'left', originY: 'top'
+      })
+      glyph = img
+    }
+  } catch (e) { glyph = null }
+  if (!glyph) {
+    glyph = new fab.FabricText('?', {
+      left: size / 2, top: size / 2, originX: 'center', originY: 'center',
+      fontSize: Math.round(size * 0.34), fill: el.iconColor || '#2b7de9', fontFamily: 'SimHei'
+    })
+  }
+  parts.push(glyph)
+  const g = new fab.Group(parts, {
+    left: Number(el.x) || 0, top: Number(el.y) || 0,
+    originX: 'left', originY: 'top',
+    ...freeSelectProps(freeMeta(el, {
+      baseLeft: Number(el.x) || 0, baseTop: Number(el.y) || 0, baseW: size, baseH: size
+    }), { hasControls: true, lockUniScaling: true })
+  })
+  // 图标只留四角等比缩放，避免被拉成长方形
+  g.setControlsVisibility({ mt: false, mb: false, ml: false, mr: false })
+  g.set({ opacity: freeAlpha(el) })
+  return g
+}
+
+async function freeImageObject(el) {
+  const w = Math.round(Math.max(40, Number(el.w) || 400))
+  const img = await fab.FabricImage.fromURL(el.src)
+  img.scaleToWidth(w)
+  const h = Math.max(1, Math.round(img.getScaledHeight()))
+  img.set({
+    left: Number(el.x) || 0, top: Number(el.y) || 0, originX: 'left', originY: 'top',
+    ...freeSelectProps(freeMeta(el, {
+      baseLeft: Number(el.x) || 0, baseTop: Number(el.y) || 0, baseW: w, baseH: h
+    }), { hasControls: true, lockUniScaling: true })
+  })
+  img.setControlsVisibility({ mt: false, mb: false, ml: false, mr: false })
+  img.set({ opacity: freeAlpha(el) })
+  return img
+}
+
+function freeRectObject(el) {
+  const r = makeRect({
+    left: Number(el.x) || 0, top: Number(el.y) || 0,
+    w: Math.max(10, Number(el.w) || 320), h: Math.max(2, Number(el.h) || 120),
+    rx: Number(el.radius) || 0,
+    fill: el.fill || 'transparent',
+    stroke: el.stroke || null,
+    strokeWidth: el.strokeWidth == null ? 0 : Number(el.strokeWidth)
+  })
+  r.set(freeSelectProps(freeMeta(el, {
+    baseLeft: Number(el.x) || 0, baseTop: Number(el.y) || 0,
+    baseW: Math.max(10, Number(el.w) || 320), baseH: Math.max(2, Number(el.h) || 120)
+  }), { hasControls: true }))
+  r.set({ opacity: freeAlpha(el) })
+  return r
+}
+
+// 空白布局的自由元素分方向存放：竖屏在 config.freeform，横屏在 config.freeformLandscape，
+// 两个方向的画布尺寸不同，坐标互不干扰；整幅底图版式（餐饮/酒店/固定门牌）各自存一份（config.posterPages），互不覆盖
+function freeformListOf(config) {
+  if (!config) return []
+  const page = bgPageOf(config)
+  if (page) return page
+  const list = isLandscapeLayout(config.layout) ? config.freeformLandscape : config.freeform
+  return Array.isArray(list) ? list : []
+}
+
+// 空白布局里的自由元素按数组顺序叠放（后面的在上层）
+async function buildFreeformObjects(config) {
+  const family = (config.typography && config.typography.fontFamily) || 'SimHei'
+  const objs = []
+  for (const el of freeformListOf(config)) {
+    if (!el || !el.id) continue
+    try {
+      if (el.type === 'text') objs.push(freeTextObject(el, el.family || family))
+      else if (el.type === 'icon') objs.push(await freeIconObject(el))
+      else if (el.type === 'image' && el.src) objs.push(await freeImageObject(el))
+      else if (el.type === 'rect') objs.push(freeRectObject(el))
+    } catch (err) {
+      console.warn('自由元素渲染失败：' + el.type, err)
+    }
+  }
+  return objs.filter(Boolean)
+}
+
 /* ============ 布局对象构建（模块级，编辑器与缩略图共用） ============ */
 async function buildLayoutObjects(layout, config) {
+  if (BLANK_LAYOUTS.includes(layout)) {
+    // 空白布局：没有任何模板内容，只画用户自己放进来的自由元素；
+    // 素材页拖进来的线条 / 机位牌 / 空框照样可用，背景仍由 applyBackground 负责
+    const theme = resolveTheme(config.themeId, config.themeOverrides)
+    const typo = resolveTypography(config)
+    return (await buildFreeformObjects(config)).concat(
+      buildDecoObjects(config, theme),
+      buildBoothObjects(config, theme, typo),
+      buildFrameObjects(config, theme)
+    )
+  }
   const theme = resolveTheme(config.themeId, config.themeOverrides)
   const typo = resolveTypography(config)
   let objs
@@ -1261,13 +1463,15 @@ export async function renderLayoutThumb(layout, config, w = 220) {
 }
 
 /* ============ 预览编辑器（交互 + 导出） ============ */
-export function createFabricEditor({ hostEl, stageEl, onCommit, onEditText, onMediaSelect }) {
+export function createFabricEditor({ hostEl, stageEl, onCommit, onEditText, onMediaSelect, onIconSelect, onFreeSelect, onFreeAdd }) {
   let canvas = null
   let zoom = 1
-  let fit = 1
   let previewPct = 45
   let currentConfig = null
   let keepMediaSelected = false
+  // 空白布局：当前选中的自由元素 id（重绘后按它把选中态还回去，右侧属性面板才不会掉选）
+  let activeFreeId = null
+  let pendingFreeId = null
   // 当前画布设计尺寸：竖屏 800×1280，横屏布局切换后为 1280×800
   let size = { w: CARD_WIDTH, h: CARD_HEIGHT }
 
@@ -1288,18 +1492,12 @@ export function createFabricEditor({ hostEl, stageEl, onCommit, onEditText, onMe
 
   function applyZoom() {
     if (!canvas) return
-    const stageW = stageEl.clientWidth - 32
-    const stageH = stageEl.clientHeight - 32
-    // 预览按固定百分比显示（默认 45%）；窗口过窄/过矮时退让到能完整放得下的最大比例
-    const byW = stageW / size.w
-    const byH = stageH > 0 ? stageH / size.h : byW
-    fit = Math.min(1.2, Math.max(0.15, Math.min(byW, byH)))
-    zoom = Math.max(0.15, Math.min(previewPct / 100, fit))
-    // 内部保持设计尺寸（竖屏 800×1280 / 横屏 1280×800），仅用 css 尺寸缩放显示，
-    // 避免 viewportTransform 与 css 双重缩放
-    canvas.setDimensions({ width: size.w, height: size.h })
-    canvas.setViewportTransform([1, 0, 0, 1, 0, 0])
-    canvas.setDimensions({ width: size.w * zoom, height: size.h * zoom }, { cssOnly: true })
+    // 预览按滑杆百分比真实缩放（默认 45%，可 20%~160%）；画布超出舞台时舞台自身滚动查看
+    zoom = Math.max(0.15, Math.min(1.6, previewPct / 100))
+    // 关键：画布的栅格化分辨率跟着「屏幕上的显示尺寸」走，而不是先按 800×1280 渲染再让浏览器缩图。
+    // 逻辑尺寸 = 设计尺寸 × 缩放，视口变换同样乘以缩放，配合 DPR 后文字/线条是按实际像素画出来的。
+    canvas.setDimensions({ width: Math.round(size.w * zoom), height: Math.round(size.h * zoom) })
+    canvas.setViewportTransform([zoom, 0, 0, zoom, 0, 0])
     syncMediaControlScale()
     canvas.requestRenderAll()
   }
@@ -1312,7 +1510,7 @@ export function createFabricEditor({ hostEl, stageEl, onCommit, onEditText, onMe
     const border = Math.max(1, Number((1.5 / z).toFixed(2)))
     canvas.getObjects().forEach((o) => {
       const scope = o._meta && o._meta.scope
-      if ((scope === 'media' || scope === 'deco') && o.hasControls) {
+      if ((scope === 'media' || scope === 'deco' || scope === 'free') && o.hasControls) {
         o.set({ cornerSize: corner, borderScaleFactor: border })
         // 让中点胶囊的命中区域与视觉尺寸一致（cornerSize 已按缩放补偿）
         const v = Math.round(corner * 0.8), hz = Math.round(corner * 1.6)
@@ -1327,18 +1525,36 @@ export function createFabricEditor({ hostEl, stageEl, onCommit, onEditText, onMe
   }
 
   let renderSeq = 0
+  // 重绘过程中会主动清空/恢复选中态，这个窗口内不要回调左侧面板，避免正在输入的控件被打断
+  let rendering = false
   async function render(config) {
+    try {
+      await renderInner(config)
+    } finally {
+      rendering = false
+    }
+  }
+
+  async function renderInner(config) {
     const seq = ++renderSeq
     currentConfig = config
     await ensureCanvas()
     await ensureFont(config.typography.fontFamily)
     if (seq !== renderSeq) return
+    rendering = true
     const layout = config.layout || 'classic'
-    // 画布尺寸随布局切换（竖屏 800×1280 / 横屏 1280×800），切换后连同 CSS 缩放一起重设
+    // 画布尺寸随布局切换（竖屏 800×1280 / 横屏 1280×800），切换后连同视口缩放一起重设
     size = canvasSizeOf(layout)
-    canvas.setDimensions({ width: size.w, height: size.h })
+    // 直接把画布设成「显示尺寸 + 对应视口缩放」，避免渲染过程中出现一帧 100% 大画布
+    canvas.setDimensions({ width: Math.round(size.w * zoom), height: Math.round(size.h * zoom) })
+    canvas.setViewportTransform([zoom, 0, 0, zoom, 0, 0])
     mediaResizable = layout === 'media-card' || layout === 'tech-card' || layout === 'landscape'
     const restoreMedia = keepMediaSelected
+    // 重绘会清空画布，先把自由编辑的选中元素记下来，建完后还回去
+    if (!pendingFreeId && canvas.getActiveObject) {
+      const a = canvas.getActiveObject()
+      if (a && a._meta && a._meta.scope === 'free') activeFreeId = a._meta.id
+    }
     canvas.discardActiveObject()
     canvas.clear()
     await applyBackground(canvas, config, layout, size)
@@ -1353,6 +1569,14 @@ export function createFabricEditor({ hostEl, stageEl, onCommit, onEditText, onMe
       const mo = canvas.getObjects().find((o) => o._meta && o._meta.scope === 'media' && o.selectable)
       if (mo) canvas.setActiveObject(mo)
     }
+    // 空白布局：把选中态还给刚才那个自由元素（新加的用 pendingFreeId）
+    const keepFree = pendingFreeId || activeFreeId
+    pendingFreeId = null
+    if (keepFree) {
+      const fo = canvas.getObjects().find((o) => o._meta && o._meta.scope === 'free' && o._meta.id === keepFree)
+      if (fo) canvas.setActiveObject(fo)
+      else if (activeFreeId === keepFree) activeFreeId = null
+    }
     canvas.renderAll()
   }
 
@@ -1363,7 +1587,59 @@ export function createFabricEditor({ hostEl, stageEl, onCommit, onEditText, onMe
       const isMedia = !!(t && t._meta && t._meta.scope === 'media')
       keepMediaSelected = isMedia
       if (isMedia && onMediaSelect) onMediaSelect()
+      // 点到某行图标：把它登记为「左侧图标库要替换的目标行」
+      if (t && t._meta && t._meta.scope === 'icon' && onIconSelect) onIconSelect(t._meta.index)
+      // 点到自由编辑元素：右侧属性面板跟着切到这个元素
+      if (t && t._meta && t._meta.scope === 'free' && onFreeSelect) onFreeSelect(t._meta.id)
     })
+
+    // 空白画布上双击空白处 → 就地加一个文本框（设计工具的共同直觉）
+    canvas.on('mouse:dblclick', (e) => {
+      if (!currentConfig || !BLANK_LAYOUTS.includes(currentConfig.layout)) return
+      const t = e.target
+      if (t && t._meta && t._meta.scope === 'free' && t.type === 'textbox') {
+        // 双击文字：直接进入就地编辑（Fabric 自带的 dblclick 判定依赖浏览器 detail，这里补一条显式路径）
+        if (!t.isEditing) {
+          canvas.setActiveObject(t)
+          t.enterEditing()
+          if (t.hiddenTextarea) t.hiddenTextarea.focus()
+          canvas.requestRenderAll()
+        }
+        return
+      }
+      if (t) return
+      if (!onFreeAdd) return
+      const p = canvas.getScenePoint ? canvas.getScenePoint(e.e) : canvas.getPointer(e.e)
+      onFreeAdd({ type: 'text', x: Math.round(p.x), y: Math.round(p.y) })
+    })
+
+    // 选中态同步：自由元素被点中/取消时通知左侧面板
+    const reportFreeSelection = () => {
+      const objs = canvas.getActiveObjects ? canvas.getActiveObjects() : []
+      const fo = objs.find((o) => o && o._meta && o._meta.scope === 'free')
+      const id = fo ? fo._meta.id : null
+      if (rendering) return
+      if (id !== activeFreeId) {
+        activeFreeId = id
+        if (onFreeSelect) onFreeSelect(id)
+      }
+    }
+    canvas.on('selection:created', reportFreeSelection)
+    canvas.on('selection:updated', reportFreeSelection)
+    canvas.on('selection:cleared', () => {
+      if (rendering) return
+      if (activeFreeId) { activeFreeId = null; if (onFreeSelect) onFreeSelect(null) }
+    })
+
+    // 键盘/程序化选中图标时同样同步目标行
+    const reportIconSelection = () => {
+      if (!onIconSelect) return
+      const objs = canvas.getActiveObjects ? canvas.getActiveObjects() : []
+      const iconObj = objs.find((o) => o && o._meta && o._meta.scope === 'icon')
+      if (iconObj) onIconSelect(iconObj._meta.index)
+    }
+    canvas.on('selection:created', reportIconSelection)
+    canvas.on('selection:updated', reportIconSelection)
 
     // 缩放媒体区时限制在左侧滑块的值域（宽 100–800，高 80–900）
     canvas.on('object:moving', (e) => {
@@ -1477,6 +1753,33 @@ export function createFabricEditor({ hostEl, stageEl, onCommit, onEditText, onMe
         f.centered = false
         onCommit && onCommit({ rerender: true })
         return
+      } else if (meta.scope === 'free') {
+        // 自由元素：拖到哪写到哪；矩形/图片/图标还支持缩放（图标签名等比、矩形自由）
+        const el = freeformListOf(currentConfig).find((x) => x.id === meta.id)
+        if (!el) return
+        el.x = Math.max(-2000, Math.min(4000, Math.round(t.left)))
+        el.y = Math.max(-2000, Math.min(4000, Math.round(t.top)))
+        if (el.type === 'rect' || el.type === 'image' || el.type === 'icon') {
+          // 用「当前实际显示尺寸 / 初始显示尺寸」算比例：图片初始就带缩放（大图缩到 520 宽），
+          // 不能拿 scaleX 直接比 baseScaleX，否则拖一下就被当成缩小了
+          const curW = t.getScaledWidth()
+          const curH = t.getScaledHeight()
+          const rx = meta.baseW ? curW / meta.baseW : (t.scaleX || 1)
+          const ry = meta.baseH ? curH / meta.baseH : (t.scaleY || 1)
+          if (el.type === 'icon') {
+            const s = Math.max(rx, ry)
+            el.size = Math.max(24, Math.min(600, Math.round(meta.baseW * s)))
+          } else if (el.type === 'image') {
+            // 图片锁定比例：宽高一起按横向比例放大缩小
+            el.w = Math.max(40, Math.round(meta.baseW * rx))
+            el.h = Math.max(20, Math.round(meta.baseH * rx))
+          } else {
+            el.w = Math.max(10, Math.round(meta.baseW * rx))
+            el.h = Math.max(2, Math.round(meta.baseH * ry))
+          }
+        }
+        onCommit && onCommit({ rerender: true })
+        return
       } else if (meta.scope === 'icon' || meta.scope === 'label' || meta.scope === 'value') {
         const item = currentConfig.items[meta.index]
         if (!item) return
@@ -1502,6 +1805,9 @@ export function createFabricEditor({ hostEl, stageEl, onCommit, onEditText, onMe
       } else if (meta.scope === 'label' || meta.scope === 'value') {
         const item = currentConfig.items[meta.index]
         if (item) item[meta.scope] = str
+      } else if (meta.scope === 'free') {
+        const el = freeformListOf(currentConfig).find((x) => x.id === meta.id)
+        if (el) el.text = str
       }
       onEditText && onEditText(meta)
       onCommit && onCommit({ rerender: true })
@@ -1514,7 +1820,20 @@ export function createFabricEditor({ hostEl, stageEl, onCommit, onEditText, onMe
         const t = canvas.getActiveObject()
         if (!t || !t._meta || !currentConfig) return
         const scope = t._meta.scope
-        if (scope !== 'deco' && scope !== 'booth' && scope !== 'frame') return
+        if (scope !== 'deco' && scope !== 'booth' && scope !== 'frame' && scope !== 'free') return
+        if (scope === 'free') {
+          const list = freeformListOf(currentConfig)
+          const i = list.findIndex((d) => d.id === t._meta.id)
+          if (i < 0) return
+          e.preventDefault()
+          list.splice(i, 1)
+          canvas.remove(t)
+          canvas.discardActiveObject()
+          activeFreeId = null
+          canvas.renderAll()
+          onCommit && onCommit({ rerender: true })
+          return
+        }
         const list = scope === 'deco'
           ? (currentConfig.decoLines || [])
           : scope === 'booth'
@@ -1540,17 +1859,17 @@ export function createFabricEditor({ hostEl, stageEl, onCommit, onEditText, onMe
   async function exportBlob() {
     if (!canvas) throw new Error('预览尚未初始化')
     if (currentConfig) await ensureFont(currentConfig.typography.fontFamily)
-    const vpt = canvas.viewportTransform.slice()
+    // 预览是按显示比例栅格化的：导出前把后端缓冲临时提到设计尺寸（css 尺寸不动，界面不闪），
+    // 视口复位成 1:1，导出完成后 applyZoom() 还原
     canvas.setViewportTransform([1, 0, 0, 1, 0, 0])
+    canvas.setDimensions({ width: size.w, height: size.h }, { backstoreOnly: true })
     // 占位提示（预览水印）导出成品时隐藏，导出后恢复
     const phs = canvas.getObjects().filter((o) => o._ph)
     phs.forEach((o) => o.set('visible', false))
     canvas.renderAll()
     const url = canvas.toDataURL({ format: 'png', multiplier: 1, left: 0, top: 0, width: size.w, height: size.h })
     phs.forEach((o) => o.set('visible', true))
-    canvas.renderAll()
-    canvas.setViewportTransform(vpt)
-    canvas.requestRenderAll()
+    applyZoom()
     const blob = await (await fetch(url)).blob()
     return blob
   }
@@ -1561,6 +1880,21 @@ export function createFabricEditor({ hostEl, stageEl, onCommit, onEditText, onMe
     setZoom(pct) { previewPct = pct; applyZoom() },
     refresh: applyZoom,
     getCanvas: () => canvas,
-    getSize: () => ({ w: size.w, h: size.h })
+    getSize: () => ({ w: size.w, h: size.h }),
+    /**
+     * 选中某个自由编辑元素（还没被建出来就先记账，等下一次 render 完成后自动选中）
+     * @param {string|null} id
+     */
+    selectFree(id) {
+      activeFreeId = id || null
+      pendingFreeId = id || null
+      if (!canvas || !id) { pendingFreeId = null; if (canvas) { canvas.discardActiveObject(); canvas.requestRenderAll() } return }
+      const o = canvas.getObjects().find((x) => x._meta && x._meta.scope === 'free' && x._meta.id === id)
+      if (o) {
+        canvas.setActiveObject(o)
+        canvas.requestRenderAll()
+        pendingFreeId = null
+      }
+    }
   }
 }

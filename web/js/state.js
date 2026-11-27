@@ -30,6 +30,14 @@ export const DEFAULT_CONFIG = {
     frameFollowTheme: false,
     // 从素材页拖到画布上的独立空框（装饰底板）：{ id, style, color, cx, cy, centered, x, y, w }
     frames: [],
+    // 空白布局上的自由编辑元素（画布坐标单位是设计像素）：
+    // text  { id, type:'text', text, x, y, w, size, weight, color, align, lineHeight, charSpacing, opacity }
+    // icon  { id, type:'icon', iconId, iconVariant, x, y, size, fill, iconColor, radius, opacity }
+    // image { id, type:'image', src, x, y, w, h, opacity }
+    // rect  { id, type:'rect', x, y, w, h, fill, stroke, strokeWidth, radius, opacity }
+    freeform: [],
+    // 横屏空白画布上的自由元素（结构同上，坐标是 1280×800 的横屏坐标）
+    freeformLandscape: [],
     typography: {
         fontFamily: 'SimHei',
         titleSize: 46,
@@ -53,7 +61,16 @@ export const DEFAULT_CONFIG = {
         machineX: 0, machineY: 0,
         // 机号标识样式与颜色：solid 实心色块 | outline 描边 | pill 浅色胶囊 | underline 下划线标签
         machineStyle: 'solid',
-        machineColor: '#e53e3e'
+        machineColor: '#e53e3e',
+        // 各元素字重（300 细 / 400 常规 / 500 中等 / 600 半粗 / 700 加粗 / 800 特粗 / 900 极粗）
+        titleWeight: 700,
+        subtitleWeight: 400,
+        labelWeight: 400,
+        valueWeight: 600,
+        titleBold: true,
+        subtitleBold: false,
+        labelBold: false,
+        valueBold: false
     },
     items: [
         { icon: 'cpu', label: 'CPU', value: 'AMD 7800X', customIcon: null, offsets: defaultOffsets() },

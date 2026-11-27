@@ -2,16 +2,33 @@ import { el, CARD_WIDTH, CARD_HEIGHT } from './el.js'
 import { resolveTheme } from './themes.js'
 import { hardwareIcon } from './hardware-icons.js'
 import { resolveTypography, pickColor } from './typography.js'
-import { hexA } from './utils.js?v=20261122b6'
+import { hexA } from './utils.js?v=20261127d'
 
 const translate = (x, y) => `translate(${x || 0}px, ${y || 0}px)`
 
-// 布局模板选项（科技卡片、上媒体下配置，以及 1280×800 的横屏布局）
+// 布局模板选项：orient 区分画布方向，布局卡片只列当前方向的那几张，方向由「选择布局」旁的下拉切换
+// scenes：该布局属于哪些场景。四个场景各自一套：网吧电竞 3 张通用、餐饮 3 套、酒店 2 套、固定门牌 1 套。
 export const LAYOUT_OPTIONS = [
-  { id: 'tech-card', name: '科技卡片（深色边框·渐变）' },
-  { id: 'media-card', name: '上媒体下配置（包间名称在下）' },
-  { id: 'landscape', name: '横屏 1280×800（左媒体右配置）' }
+  { id: 'dining-red', name: '餐饮·国潮喜宴（红金）', orient: 'portrait', scenes: ['dining'] },
+  { id: 'dining-cream', name: '餐饮·茶席雅间（米色）', orient: 'portrait', scenes: ['dining'] },
+  { id: 'dining-ink', name: '餐饮·水墨雅集（青蓝）', orient: 'portrait', scenes: ['dining'] },
+  { id: 'hotel-jade', name: '酒店·雅致客房（墨绿金）', orient: 'portrait', scenes: ['hotel'] },
+  { id: 'hotel-slate', name: '酒店·简约客房（浅灰蓝）', orient: 'portrait', scenes: ['hotel'] },
+  { id: 'fixed-office', name: '门牌·部门科室（胡桃木）', orient: 'portrait', scenes: ['fixed'] },
+  { id: 'tech-card', name: '科技卡片（深色边框·渐变）', orient: 'portrait', scenes: ['esports'] },
+  { id: 'media-card', name: '上媒体下配置（包间名称在下）', orient: 'portrait', scenes: ['esports'] },
+  { id: 'blank', name: '空白（什么都不放）', orient: 'portrait', scenes: ['esports'] },
+  { id: 'landscape', name: '横屏（左媒体右配置）', orient: 'landscape', scenes: ['esports'] },
+  { id: 'blank-landscape', name: '横屏空白（什么都不放）', orient: 'landscape', scenes: ['esports'] }
 ]
+
+// 按场景 + 方向取布局卡；场景没有该方向的布局（比如餐饮只有竖屏）返回空数组
+export function layoutsFor(scene, orient) {
+  const wantLandscape = orient === 'landscape'
+  return LAYOUT_OPTIONS.filter(
+    (l) => (wantLandscape ? l.orient === 'landscape' : l.orient !== 'landscape') && (l.scenes || []).includes(scene)
+  )
+}
 
 const ZERO_OFFSET = { x: 0, y: 0 }
 function rowOffsets(item) {
@@ -109,7 +126,7 @@ function buildFullRow(item, theme, textColor, typo) {
         style: {
           width: LABEL_COL_WIDTH,
           fontSize: typo.labelSize,
-          fontWeight: typo.labelBold ? 700 : 400,
+          fontWeight: typo.labelWeight,
           color: pickColor(typo.labelColor, textColor),
           flexShrink: 0,
           whiteSpace: 'nowrap',
@@ -126,7 +143,7 @@ function buildFullRow(item, theme, textColor, typo) {
           minWidth: 0,
           fontSize: typo.valueSize,
           color: pickColor(typo.valueColor, textColor),
-          fontWeight: typo.valueBold ? 700 : 600,
+          fontWeight: typo.valueWeight,
           whiteSpace: 'nowrap',
           textAlign: 'left',
           transform: translate(typo.valueX + off.value.x, typo.valueY + off.value.y)
@@ -159,7 +176,7 @@ function buildGradientHeader(theme, typo, config) {
           position: 'absolute',
           color: pickColor(typo.titleColor, '#ffffff'),
           fontSize: typo.titleSize,
-          fontWeight: typo.titleBold ? 700 : 400,
+          fontWeight: typo.titleWeight,
           textShadow: '0 2px 8px rgba(0,0,0,0.35)',
           transform: translate(typo.titleX, typo.titleY)
         }
@@ -210,7 +227,7 @@ function buildMediaHeader(theme, typo, config) {
           textAlign: 'center',
           color: pickColor(typo.titleColor, '#ffffff'),
           fontSize: typo.titleSize,
-          fontWeight: typo.titleBold ? 700 : 400,
+          fontWeight: typo.titleWeight,
           textShadow: '0 2px 8px rgba(0,0,0,0.45)',
           transform: translate(typo.titleX, typo.titleY)
         }
@@ -282,7 +299,7 @@ function buildConfigBody(theme, typo, config, textColor, opts = {}) {
       {
         style: {
           fontSize: typo.subtitleSize,
-          fontWeight: typo.subtitleBold ? 700 : 400,
+          fontWeight: typo.subtitleWeight,
           color: pickColor(typo.subtitleColor, onMedia ? '#e8eef7' : theme.primary),
           marginBottom: 20,
           textAlign: 'center',
@@ -350,7 +367,7 @@ function buildTechCardRow(item, idx, total, theme, typo) {
           minWidth: 0,
           fontSize: typo.valueSize,
           color: pickColor(typo.valueColor, '#f4f8ff'),
-          fontWeight: typo.valueBold ? 700 : 600,
+          fontWeight: typo.valueWeight,
           whiteSpace: 'nowrap',
           transform: translate(typo.valueX + off.value.x, typo.valueY + off.value.y)
         }
@@ -426,7 +443,7 @@ function buildTechCard(theme, typo, config) {
             marginTop: 22,
             color: pickColor(typo.titleColor, '#ffffff'),
             fontSize: typo.titleSize,
-            fontWeight: typo.titleBold ? 700 : 400,
+            fontWeight: typo.titleWeight,
             whiteSpace: 'nowrap',
             transform: translate(typo.titleX, typo.titleY)
           }
@@ -440,7 +457,7 @@ function buildTechCard(theme, typo, config) {
             marginTop: 12,
             color: pickColor(typo.subtitleColor, theme.accent),
             fontSize: typo.subtitleSize,
-            fontWeight: typo.subtitleBold ? 700 : 400,
+            fontWeight: typo.subtitleWeight,
             whiteSpace: 'nowrap',
             transform: translate(typo.subtitleX, typo.subtitleY)
           }
@@ -562,7 +579,7 @@ function buildMediaCard(theme, typo, config) {
         style: {
           textAlign: 'center',
           fontSize: typo.titleSize,
-          fontWeight: typo.titleBold ? 700 : 400,
+          fontWeight: typo.titleWeight,
           color: pickColor(typo.titleColor, theme.primary),
           whiteSpace: 'nowrap',
           transform: translate(typo.titleX, typo.titleY)
@@ -576,7 +593,7 @@ function buildMediaCard(theme, typo, config) {
         style: {
           textAlign: 'center',
           fontSize: typo.subtitleSize,
-          fontWeight: typo.subtitleBold ? 700 : 400,
+          fontWeight: typo.subtitleWeight,
           color: pickColor(typo.subtitleColor, theme.primary),
           marginTop: 6,
           marginBottom: 22,
@@ -613,6 +630,21 @@ export function buildTree(config) {
   const theme = resolveTheme(config.themeId, config.themeOverrides)
   const typo = resolveTypography(config)
   const layout = config.layout || 'classic'
+
+  // 空白布局：只留一块空画布，文字、图标、装饰一律不放
+  if (layout === 'blank' || layout === 'blank-landscape') {
+    const w = layout === 'blank-landscape' ? 1280 : CARD_WIDTH
+    const h = layout === 'blank-landscape' ? 800 : CARD_HEIGHT
+    return el('div', {
+      style: {
+        width: w,
+        height: h,
+        display: 'flex',
+        backgroundColor: '#ffffff',
+        fontFamily: typo.fontFamily
+      }
+    })
+  }
 
   // 科技卡片布局：独立结构
   if (layout === 'tech-card') {
@@ -672,7 +704,7 @@ export function buildTree(config) {
               textAlign: 'center',
               color: pickColor(typo.titleColor, '#ffffff'),
               fontSize: typo.titleSize,
-              fontWeight: typo.titleBold ? 700 : 400,
+              fontWeight: typo.titleWeight,
               textShadow: '0 2px 8px rgba(0,0,0,0.5)',
               marginBottom: 22,
               transform: translate(typo.titleX, typo.titleY)
@@ -710,7 +742,7 @@ export function buildTree(config) {
             textAlign: 'center',
             color: pickColor(typo.titleColor, theme.primary),
             fontSize: typo.titleSize,
-            fontWeight: typo.titleBold ? 700 : 400,
+            fontWeight: typo.titleWeight,
             transform: translate(typo.titleX, typo.titleY)
           }
         },
