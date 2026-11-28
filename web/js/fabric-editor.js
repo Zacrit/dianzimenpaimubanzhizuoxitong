@@ -1,13 +1,13 @@
 // 基于 Fabric.js 的门牌渲染与预览编辑器：布局渲染（模块级，可复用）+ 画布内编辑/拖拽 + 原始尺寸导出 + 布局缩略图
-import { CARD_WIDTH, CARD_HEIGHT, LANDSCAPE_WIDTH, LANDSCAPE_HEIGHT, canvasSizeOf, BLANK_LAYOUTS, isLandscapeLayout, bgFor, sceneOfLayout } from './el.js?v=20261127g'
-import { resolveTheme } from './themes.js?v=20261127g'
-import { hardwareIconSvg } from './hardware-icons.js?v=20261127g'
-import { resolveTypography, pickColor } from './typography.js?v=20261127g'
-import { FONT_OPTIONS } from './fonts.js?v=20261127g'
-import { findBackgroundByFile } from './backgrounds.js?v=20261127g'
-import { bgBackgroundOf, bgPageOf } from './poster-layouts.js?v=20261127g'
-import { ornamentSvg } from './ornaments.js?v=20261127g'
-import { hexA, hexLum } from './utils.js?v=20261127g'
+import { CARD_WIDTH, CARD_HEIGHT, LANDSCAPE_WIDTH, LANDSCAPE_HEIGHT, canvasSizeOf, BLANK_LAYOUTS, isLandscapeLayout, bgFor, sceneOfLayout } from './el.js?v=20261127h'
+import { resolveTheme } from './themes.js?v=20261127h'
+import { hardwareIconSvg } from './hardware-icons.js?v=20261127h'
+import { resolveTypography, pickColor } from './typography.js?v=20261127h'
+import { FONT_OPTIONS } from './fonts.js?v=20261127h'
+import { findBackgroundByFile } from './backgrounds.js?v=20261127h'
+import { bgBackgroundOf, bgPageOf } from './poster-layouts.js?v=20261127h'
+import { ornamentSvg } from './ornaments.js?v=20261127h'
+import { hexA, hexLum } from './utils.js?v=20261127h'
 
 let fab = null
 async function F() {
@@ -708,14 +708,16 @@ async function buildRows(config, typo, theme, o) {
 // 正文是否落在深色背景上：自定义背景（渐变/纯色/图片）按其实际深浅判断，否则按主题
 function onDarkBg(config, theme) {
   const bg = bgFor(config, sceneOfLayout(config.layout, config))
+  // 科技卡片忽略实景图，按渐变算深浅
+  const mode = config.layout === 'tech-card' && bg.mode === 'image' ? 'gradient' : bg.mode
   const active = bg.enabled || config.layout === 'tech-card'
   if (active) {
-    if (bg.mode === 'image' && bg.image) {
+    if (mode === 'image' && bg.image) {
       if (bg.imageLum != null) return Number(bg.imageLum) < 0.55
       const info = findBackgroundByFile(bg.image)
       return info ? info.dark : true
     }
-    if (bg.mode === 'solid') {
+    if (mode === 'solid') {
       const l = hexLum(bg.solid)
       if (l != null) return l < 0.55
     } else {
@@ -1072,8 +1074,10 @@ async function applyBackground(canvas, config, layout, size) {
   canvas.backgroundColor = '#ffffff'
   canvas.backgroundImage = null
   let isDark = layout === 'tech-card' || layout === 'landscape'
+  // 科技卡片自带深色底：实景背景图会整张盖住、把上半部分的配置行压掉，这里忽略 image，退回渐变
+  const mode = layout === 'tech-card' && bg.mode === 'image' ? 'gradient' : bg.mode
   if (useCustom) {
-    if (bg.mode === 'image' && bg.image) {
+    if (mode === 'image' && bg.image) {
       try {
         const img = await fab.FabricImage.fromURL(bg.image)
         const scale = Math.max(sz.w / img.width, sz.h / img.height)
@@ -1089,7 +1093,7 @@ async function applyBackground(canvas, config, layout, size) {
         canvas.backgroundColor = '#0b1220'
         isDark = true
       }
-    } else if (bg.mode === 'solid') {
+    } else if (mode === 'solid') {
       canvas.backgroundColor = bg.solid || '#0c1830'
       const l = hexLum(bg.solid)
       isDark = l != null ? l < 0.55 : true
@@ -1232,6 +1236,8 @@ function buildBoothObjects(config, theme, typo) {
 // 图片背景（尤其 AI 生成的实景图）上压一层渐变遮罩，保证文字始终看得清
 // imageLum 由 app 在应用背景时算出（0 全黑 ~ 1 全白），没有该值就不加遮罩
 function photoInfo(config) {
+  // 科技卡片不支持实景图（渲染层会忽略），也就不需要压暗罩
+  if (config.layout === 'tech-card') return null
   const bg = bgFor(config, sceneOfLayout(config.layout, config))
   if (!bg.enabled || bg.mode !== 'image' || bg.imageLum == null) return null
   return { dark: Number(bg.imageLum) < 0.55 }

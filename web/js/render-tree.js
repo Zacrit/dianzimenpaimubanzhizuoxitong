@@ -1,8 +1,8 @@
-import { el, CARD_WIDTH, CARD_HEIGHT, bgFor, sceneOfLayout } from './el.js?v=20261127g'
-import { resolveTheme } from './themes.js?v=20261127g'
-import { hardwareIcon } from './hardware-icons.js?v=20261127g'
-import { resolveTypography, pickColor } from './typography.js?v=20261127g'
-import { hexA } from './utils.js?v=20261127g'
+import { el, CARD_WIDTH, CARD_HEIGHT, bgFor, sceneOfLayout } from './el.js?v=20261127h'
+import { resolveTheme } from './themes.js?v=20261127h'
+import { hardwareIcon } from './hardware-icons.js?v=20261127h'
+import { resolveTypography, pickColor } from './typography.js?v=20261127h'
+import { hexA } from './utils.js?v=20261127h'
 
 const translate = (x, y) => `translate(${x || 0}px, ${y || 0}px)`
 
@@ -60,7 +60,7 @@ function buildBackground(bg) {
 
 // 根背景：tech-card 始终用自定义背景；其他布局仅在 enabled 时覆盖，否则用主题底色
 function rootBackground(config, layout, theme) {
-  const bg = config.background || {}
+  const bg = bgFor(config, sceneOfLayout(layout, config))
   if (layout === 'tech-card' || bg.enabled) return buildBackground(bg)
   return { backgroundColor: theme.background }
 }

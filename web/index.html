@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>电子门牌模板制作系统</title>
-  <link rel="stylesheet" href="css/style.css?v=20261127g" />
+  <link rel="stylesheet" href="css/style.css?v=20261127h" />
 </head>
 <body>
   <aside class="sidebar">
@@ -130,6 +130,7 @@
           <h3>背景设置</h3>
           <p class="hint" id="bgSceneNote">背景按场景分开存：这里改的只作用于当前场景，切到别的场景不会跟着变。</p>
           <p class="hint" id="bgHint">勾选「启用自定义背景」后覆盖主题底色；选择「科技卡片」布局时始终生效。</p>
+          <p class="hint" id="bgTechCardHint" hidden>科技卡片自带深色底，只能用渐变色或纯色；实景背景图会整张盖住、压掉上半部分的配置行，切到「上媒体下配置」等布局再用背景图。</p>
           <p class="hint" id="bgDiningHint" hidden>当前是整幅底图版式：底图可以直接换（素材库 / 上传），也能调缩放、左右与上下位移、不透明度；点「恢复默认」回到版式自带那张。</p>
           <div class="bg-mode" id="bgEnableRow">
             <label class="check"><input type="checkbox" id="bgEnabled" /> 启用自定义背景</label>
@@ -671,7 +672,7 @@
     </footer>
   </main>
 
-  <script type="module" src="js/app.js?v=20261127g"></script>
+  <script type="module" src="js/app.js?v=20261127h"></script>
 
   <!-- 布局选择界面（缩略图画廊） -->
   <div id="layoutModal" class="modal-mask" hidden>

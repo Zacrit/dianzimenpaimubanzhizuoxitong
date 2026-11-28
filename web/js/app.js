@@ -1,22 +1,22 @@
-import { FONT_OPTIONS } from './fonts.js?v=20261127g'
-import { LAYOUT_OPTIONS, layoutsFor } from './render-tree.js?v=20261127g'
-import { THEMES, resolveTheme } from './themes.js?v=20261127g'
-import { HARDWARE_ICONS, hardwareIconSvg } from './hardware-icons.js?v=20261127g'
-import { openIconLibrary } from './icon-library.js?v=20261127g'
-import { DEFAULT_CONFIG, SCENES, MODES, STATUS_SEMANTICS, defaultOffsets } from './state.js?v=20261127g'
-import { createFabricEditor, renderLayoutThumb, texturePreviewDataUrl } from './fabric-editor.js?v=20261127g'
-import { getBackgrounds, getBackgroundsFor, findBackgroundByFile, addCustomBackground, removeBackground, processBackgroundImage } from './backgrounds.js?v=20261127g'
-import { setupImageTool } from './image-tool.js?v=20261127g'
-import { setupWatermarkTool } from './watermark-tool.js?v=20261127g'
-import { setupVideoTool } from './video-tool.js?v=20261127g'
-import { setupComputerCleaner } from './computer-cleaner.js?v=20261127g'
-import { buildChildList, buildTemplatePayload, pushOfficialTemplate, exportTemplateImages, uploadImage } from './esl-template.js?v=20261127g'
-import { generateImage, waitMs } from './pollinations.js?v=20261127g'
-import { escapeHtml as escHtml, normalizeHex as toHex, readFileAsDataURL as readAsDataURL, downloadDataUrl } from './utils.js?v=20261127g'
-import { canvasSizeOf, isLandscapeLayout, BLANK_LAYOUTS, bgFor, sceneOfLayout, LAYOUT_SCENE } from './el.js?v=20261127g'
-import { isBgLayout, bgKeyOf, bgTemplate, bgPageOf, bgPageFor, bgBackgroundOf, setBgOverride, clearBgOverride } from './poster-layouts.js?v=20261127g'
-import { ORNAMENTS, ornamentSvg, ornamentName } from './ornaments.js?v=20261127g'
-import { DEFAULT_TYPOGRAPHY } from './typography.js?v=20261127g'
+import { FONT_OPTIONS } from './fonts.js?v=20261127h'
+import { LAYOUT_OPTIONS, layoutsFor } from './render-tree.js?v=20261127h'
+import { THEMES, resolveTheme } from './themes.js?v=20261127h'
+import { HARDWARE_ICONS, hardwareIconSvg } from './hardware-icons.js?v=20261127h'
+import { openIconLibrary } from './icon-library.js?v=20261127h'
+import { DEFAULT_CONFIG, SCENES, MODES, STATUS_SEMANTICS, defaultOffsets } from './state.js?v=20261127h'
+import { createFabricEditor, renderLayoutThumb, texturePreviewDataUrl } from './fabric-editor.js?v=20261127h'
+import { getBackgrounds, getBackgroundsFor, findBackgroundByFile, addCustomBackground, removeBackground, processBackgroundImage } from './backgrounds.js?v=20261127h'
+import { setupImageTool } from './image-tool.js?v=20261127h'
+import { setupWatermarkTool } from './watermark-tool.js?v=20261127h'
+import { setupVideoTool } from './video-tool.js?v=20261127h'
+import { setupComputerCleaner } from './computer-cleaner.js?v=20261127h'
+import { buildChildList, buildTemplatePayload, pushOfficialTemplate, exportTemplateImages, uploadImage } from './esl-template.js?v=20261127h'
+import { generateImage, waitMs } from './pollinations.js?v=20261127h'
+import { escapeHtml as escHtml, normalizeHex as toHex, readFileAsDataURL as readAsDataURL, downloadDataUrl } from './utils.js?v=20261127h'
+import { canvasSizeOf, isLandscapeLayout, BLANK_LAYOUTS, bgFor, sceneOfLayout, LAYOUT_SCENE } from './el.js?v=20261127h'
+import { isBgLayout, bgKeyOf, bgTemplate, bgPageOf, bgPageFor, bgBackgroundOf, setBgOverride, clearBgOverride } from './poster-layouts.js?v=20261127h'
+import { ORNAMENTS, ornamentSvg, ornamentName } from './ornaments.js?v=20261127h'
+import { DEFAULT_TYPOGRAPHY } from './typography.js?v=20261127h'
 
 // 深拷贝默认配置作为运行时状态
 const config = structuredClone(DEFAULT_CONFIG)
@@ -1085,9 +1085,18 @@ function setupMediaPicker() {
 /* ============ 背景设置（启用 / 渐变 / 纯色 / 网格） ============ */
 // tech-card / landscape 布局下背景始终生效，禁用启用开关并展开内容
 // 餐饮版式的背景随版式固定，同样禁用开关并给出说明
+// 科技卡片布局下背景实际生效的模式：科技卡片忽略实景图（渲染层同样忽略）
+function bgEffectiveMode(bg, layout) {
+  const mode = (bg && bg.mode) || 'gradient'
+  return (layout === 'tech-card' && mode === 'image') ? 'gradient' : mode
+}
+
 function applyBgEnabledUI() {
   const isBg = isBgLayout(config.layout)
   const isCard = config.layout === 'tech-card' || config.layout === 'landscape'
+  const isTech = config.layout === 'tech-card'
+  const techHint = $('#bgTechCardHint')
+  if (techHint) techHint.hidden = !isTech
   const noteEl = $('#bgSceneNote')
   if (noteEl) {
     const sceneName = (SCENES.find((s) => s.id === currentScene) || {}).name || currentScene
@@ -1125,6 +1134,11 @@ function applyBgEnabledUI() {
     })
   }
   if (isBg) syncBgPosterControls()
+  // 科技卡片不支持实景背景图：这张 radio 和换图按钮禁用（要放在上面的批量禁用之后，避免被覆盖）
+  const imageRadio = document.querySelector('input[name="bgMode"][value="image"]')
+  if (imageRadio) imageRadio.disabled = isTech
+  const pickBtn = $('#pickBgImageBtn')
+  if (pickBtn) pickBtn.disabled = isTech
   $('#bgBody').style.opacity = enabledCb.checked ? '1' : '.45'
   $('#bgBody').style.pointerEvents = enabledCb.checked && !isBg ? 'auto' : 'none'
   syncBgForm()
@@ -1133,7 +1147,8 @@ function applyBgEnabledUI() {
 // 把当前场景的这份背景设置回填到面板控件（切场景时必须重填，否则显示的是上一个场景的值）
 function syncBgForm() {
   const bg = curBg()
-  const mode = bg.mode || 'gradient'
+  // 科技卡片忽略实景图：面板按「渐变」显示，但存储里的 mode 不动，切回别的布局还是那张图
+  const mode = bgEffectiveMode(bg, config.layout)
   document.querySelectorAll('input[name="bgMode"]').forEach((r) => { r.checked = r.value === mode })
   const gradC = $('#bgGradientControls')
   if (gradC) gradC.hidden = mode !== 'gradient'
@@ -1249,6 +1264,11 @@ function updateBgImagePreview() {
  * @param {string} file 背景图相对路径（assets/backgrounds/xxx.jpg）
  */
 function applyBackgroundImage(file) {
+  // 科技卡片只吃渐变 / 纯色：实景图会被忽略，直接拒绝并提示，避免「点了没反应」
+  if (config.layout === 'tech-card') {
+    log('科技卡片布局不支持实景背景图，切到「上媒体下配置」等布局再套')
+    return
+  }
   curBg().enabled = true
   curBg().mode = 'image'
   curBg().image = file
@@ -1337,7 +1357,13 @@ function renderBgLibrary() {
     btn.type = 'button'
     btn.className = 'btn-secondary'
     const asPoster = isBgLayout(config.layout)
-    btn.textContent = asPoster ? '用作本版式底图' : '用作门牌背景'
+    const isTechLayout = config.layout === 'tech-card'
+    btn.textContent = isTechLayout
+      ? '科技卡片不支持实景底图'
+      : (asPoster ? '用作本版式底图' : '用作门牌背景')
+    // 科技卡片自带深色底，套实景图会盖住上半部分：按钮禁用，切到「上媒体下配置」等布局再套
+    btn.disabled = isTechLayout
+    btn.title = isTechLayout ? '科技卡片布局只支持渐变 / 纯色背景' : ''
     btn.addEventListener('click', () => {
       if (isBgLayout(config.layout)) {
         // 整幅底图版式：直接换掉当前版式的底图，参数（缩放/位移）保留
