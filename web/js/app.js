@@ -4,11 +4,11 @@ import { THEMES, resolveTheme } from './themes.js?v=20261127h'
 import { HARDWARE_ICONS, hardwareIconSvg } from './hardware-icons.js?v=20261127h'
 import { openIconLibrary } from './icon-library.js?v=20261127h'
 import { DEFAULT_CONFIG, SCENES, MODES, STATUS_SEMANTICS, defaultOffsets } from './state.js?v=20261127h'
-import { createFabricEditor, renderLayoutThumb, texturePreviewDataUrl } from './fabric-editor.js?v=20261127h'
+import { createFabricEditor, renderLayoutThumb, texturePreviewDataUrl } from './fabric-editor.js?v=20261218a'
 import { getBackgrounds, getBackgroundsFor, findBackgroundByFile, addCustomBackground, removeBackground, processBackgroundImage } from './backgrounds.js?v=20261127h'
-import { setupImageTool } from './image-tool.js?v=20261127h'
+import { setupImageTool } from './image-tool.js?v=20261215'
 import { setupWatermarkTool } from './watermark-tool.js?v=20261127h'
-import { setupVideoTool } from './video-tool.js?v=20261127h'
+import { setupVideoTool } from './video-tool.js?v=20261218a'
 import { setupComputerCleaner } from './computer-cleaner.js?v=20261127h'
 import { buildChildList, buildTemplatePayload, pushOfficialTemplate, exportTemplateImages, uploadImage } from './esl-template.js?v=20261127h'
 import { generateImage, waitMs } from './pollinations.js?v=20261127h'
@@ -73,10 +73,7 @@ const fabricEditor = createFabricEditor({
 function focusMediaPanel() {
   const panel = document.getElementById('panel-local')
   const ws = document.querySelector('.workspace')
-  if (ws && ws.classList.contains('tool-view')) {
-    const nav = document.querySelector('.nav-item[data-nav="template"]')
-    if (nav) nav.click()
-  }
+  if (ws && ws.classList.contains('tool-view')) switchView('template')
   if (panel && typeof panel._activateTab === 'function' && panel._cards) {
     const idx = panel._cards.findIndex((c) => c.querySelector('#mediaCardControls'))
     if (idx >= 0) panel._activateTab(idx)
@@ -93,6 +90,12 @@ function focusMediaPanel() {
 function log(msg) {
   const time = new Date().toLocaleTimeString('zh-CN', { hour12: false })
   logEl.textContent = `[${time}] ${msg}`
+  // 同步写一条操作日志：模块按当前页面归类，便于「操作日志」页筛选
+  try {
+    if (window.DP && typeof window.DP.OpLog === 'object') {
+      window.DP.OpLog.add({ module: PAGE_TITLE[currentPage] || '模板制作', action: String(msg).slice(0, 60), result: '成功' })
+    }
+  } catch (e) { /* 日志失败不影响主流程 */ }
 }
 
 /* ============ 顶部：场景 / 模式 ============ */
@@ -143,6 +146,7 @@ function syncSceneHints() {
 
 function renderTabs(containerId, list, current, onPick) {
   const el = document.getElementById(containerId)
+  if (!el) return
   el.innerHTML = ''
   list.forEach((item) => {
     const btn = document.createElement('button')
@@ -174,6 +178,7 @@ function pickScene(id) {
   // 布局卡、素材页、场景说明都跟着场景重建
   renderLayoutInline()
   setupLibTabs()
+  renderDecoButtons()
   renderBgLibrary()
   syncSceneHints()
   // 背景设置是本场景独立的：面板控件、纹理高亮都要跟着换
@@ -216,15 +221,18 @@ document.querySelectorAll('#sceneEntry .entry-card').forEach((card) => {
 
 function pickMode(id) {
   currentMode = id
-  renderTabs('modeTabs', MODES, currentMode, pickMode)
-  document.querySelectorAll('.config-panel').forEach((p) => p.classList.add('hidden'))
   const panel = document.getElementById('panel-' + id)
-  if (panel) panel.classList.remove('hidden')
+  if (panel) {
+    document.querySelectorAll('.config-panel').forEach((p) => p.classList.add('hidden'))
+    panel.classList.remove('hidden')
+  }
   const mode = MODES.find((m) => m.id === id)
-  $('#modeTag').textContent = `当前模式：${mode.name}`
-  const sm = document.getElementById('statusMode')
-  if (sm) sm.textContent = mode.name
-  log(`已切换制作模式：${mode.name}`)
+  if (mode) {
+    const tag = document.getElementById('modeTag')
+    if (tag) tag.textContent = `当前模式：${mode.name}`
+    const sm = document.getElementById('statusMode')
+    if (sm) sm.textContent = mode.name
+  }
   if (id === 'local') scheduleRender()
 }
 
@@ -471,12 +479,22 @@ function renderLayoutInline() {
       log('已切换布局：' + l.name)
     })
     grid.appendChild(btn)
-    renderLayoutThumb(l.id, thumbConfigFor(l.id), l.orient === 'landscape' ? 560 : 200).then((url) => {
-      if (seq !== layoutInlineSeq) return
-      const wrap = btn.querySelector('.layout-inline-thumb')
-      if (wrap) wrap.innerHTML = '<img src="' + url + '" alt="' + l.name + '">'
-    }).catch(() => {})
   })
+  // 缩略图逐张排队渲染：先让主画布渲染出来，再一张张补缩略图，不和首屏抢主线程/带宽
+  const targets = list.map((l) => ({ l, btn: grid.querySelector('.layout-inline-item[data-layout="' + l.id + '"]') }))
+  ;(async () => {
+    await new Promise((r) => setTimeout(r, 90))
+    for (const { l, btn } of targets) {
+      if (seq !== layoutInlineSeq) return
+      try {
+        const url = await renderLayoutThumb(l.id, thumbConfigFor(l.id), l.orient === 'landscape' ? 560 : 200)
+        if (seq !== layoutInlineSeq) return
+        const wrap = btn && btn.querySelector('.layout-inline-thumb')
+        if (wrap) wrap.innerHTML = '<img src="' + url + '" alt="' + l.name + '">'
+      } catch (e) { /* 单张失败不影响其它 */ }
+      await new Promise((r) => setTimeout(r, 24))
+    }
+  })()
 }
 
 /* ============ 空白布局：自由编辑（文字 / 图标 / 图片 / 矩形） ============ */
@@ -1286,38 +1304,86 @@ function applyBackgroundImage(file) {
   refreshLayoutThumbs()
 }
 
-function openBgImageModal() {
-  const grid = $('#bgImageGrid')
-  grid.innerHTML = ''
-  // 只列当前场景的背景图（网吧的霓虹底图不会出现在餐饮场景里）
-  const list = getBackgroundsFor(currentScene)
-  if (!list.length) {
-    grid.innerHTML = '<p class="hint">当前场景还没有背景图素材，可在「素材」页上传，或切到「网吧电竞」选内置底图。</p>'
-  }
-  list.forEach((b) => {
-    const active = curBg().image === b.file
-    const card = document.createElement('button')
-    card.type = 'button'
-    card.className = 'layout-card' + (active ? ' active' : '')
-    card.innerHTML =
-      '<div class="layout-thumb-wrap">' + (active ? '<span class="layout-badge">当前</span>' : '') +
-      '<img class="layout-thumb" src="' + b.file + '" alt="' + b.name + '"></div>' +
-      '<div class="layout-name">' + b.name + '</div>'
-    card.addEventListener('click', () => {
-      applyBackgroundImage(b.file)
-      closeBgImageModal()
-      log('已插入背景图：' + b.name)
+/* ============ 素材抽屉：背景图 + 装饰素材统一在这里挑（大网格 / 分类 / 搜索） ============ */
+let assetMode = 'bg'
+const ASSET_ITEM_SEL = '.bg-lib-card, .line-lib-item, .texture-lib-item, .booth-lib-item, .frame-lib-item, .icon-lib-item'
+
+function openAssets(mode, paneId) {
+  const mask = document.getElementById('assetModal')
+  if (!mask) return
+  assetMode = mode === 'deco' ? 'deco' : 'bg'
+  const title = document.getElementById('assetTitle')
+  const sub = document.getElementById('assetSub')
+  const tabs = document.getElementById('assetTabs')
+  const bgPane = document.getElementById('libPaneBg')
+  const search = document.getElementById('assetSearch')
+  const body = document.getElementById('assetBody')
+  if (search) search.value = ''
+  if (assetMode === 'bg') {
+    if (title) title.textContent = '背景图片库'
+    if (sub) sub.textContent = '纯背景图（无文字，800×1280）。点一张立即套到门牌；也能上传自己拍的图，不要了点右上角 ×。'
+    if (tabs) tabs.hidden = true
+    document.querySelectorAll('#assetBody > .lib-pane').forEach((p) => {
+      p.style.display = p.id === 'libPaneBg' ? '' : 'none'
     })
-    grid.appendChild(card)
-  })
-  $('#bgImageModal').hidden = false
+  } else {
+    if (title) title.textContent = '装饰素材'
+    if (sub) sub.textContent = '点一下应用（线条类是替换标题下的分隔线），也能把素材拖到右侧预览的指定位置；加进去后可缩放、改颜色，选中按 Delete 删除。'
+    if (tabs) tabs.hidden = false
+    if (bgPane) bgPane.style.display = 'none'
+    const btn = Array.from(document.querySelectorAll('#libTabs button')).find((b) => b.dataset.pane === paneId) ||
+      document.querySelector('#libTabs button')
+    if (btn) btn.click()
+  }
+  filterAssets('')
+  if (body) body.scrollTop = 0
+  mask.hidden = false
+  if (search) setTimeout(() => search.focus(), 60)
 }
 
-function closeBgImageModal() { $('#bgImageModal').hidden = true }
+function closeAssets() {
+  const mask = document.getElementById('assetModal')
+  if (mask) mask.hidden = true
+}
 
-$('#bgImageClose').addEventListener('click', closeBgImageModal)
-$('#bgImageModal').addEventListener('click', (e) => { if (e.target.id === 'bgImageModal') closeBgImageModal() })
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#bgImageModal').hidden) closeBgImageModal() })
+function filterAssets(kw) {
+  const q = String(kw || '').trim().toLowerCase()
+  const body = document.getElementById('assetBody')
+  if (!body) return
+  const activePane = Array.from(body.querySelectorAll(':scope > .lib-pane')).find((p) => p.style.display !== 'none')
+  let total = 0
+  let shown = 0
+  body.querySelectorAll(ASSET_ITEM_SEL).forEach((item) => {
+    if (activePane && !activePane.contains(item)) return
+    total++
+    const hit = !q || item.textContent.toLowerCase().indexOf(q) >= 0
+    item.style.display = hit ? '' : 'none'
+    if (hit) shown++
+  })
+  const cnt = document.getElementById('assetCount')
+  if (cnt) cnt.textContent = q ? '找到 ' + shown + ' / ' + total : (total ? total + ' 个素材' : '')
+}
+
+function openBgImageModal() { openAssets('bg') }
+function closeBgImageModal() { closeAssets() }
+
+const assetSearchEl = document.getElementById('assetSearch')
+if (assetSearchEl) {
+  assetSearchEl.addEventListener('input', () => filterAssets(assetSearchEl.value))
+  assetSearchEl.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAssets() })
+}
+const assetModalEl = document.getElementById('assetModal')
+if (assetModalEl) {
+  assetModalEl.addEventListener('click', (e) => { if (e.target.id === 'assetModal') closeAssets() })
+}
+const assetCloseBtn = document.getElementById('assetClose')
+if (assetCloseBtn) assetCloseBtn.addEventListener('click', closeAssets)
+const assetDoneBtn = document.getElementById('assetDone')
+if (assetDoneBtn) assetDoneBtn.addEventListener('click', closeAssets)
+document.addEventListener('keydown', (e) => {
+  const mask = document.getElementById('assetModal')
+  if (e.key === 'Escape' && mask && !mask.hidden) closeAssets()
+})
 
 /* ============ 素材管理：背景图库（上传 / 删除 / 应用） ============ */
 function renderBgLibrary() {
@@ -1376,7 +1442,7 @@ function renderBgLibrary() {
         applyBackgroundImage(b.file)
         log('已将背景图「' + b.name + '」应用到门牌背景')
       }
-      document.querySelector('.nav-item[data-nav="template"]').click()
+      switchView('template')
       renderBgLibrary()
     })
     card.appendChild(btn)
@@ -1417,13 +1483,8 @@ function setupBgPosterPanel() {
   const pick = document.getElementById('bgPosterPick')
   if (pick) pick.addEventListener('click', () => {
     if (!isBgLayout(config.layout)) return
-    const nav = document.querySelector('.nav-item[data-nav="library"]')
-    if (nav) nav.click()
-    setTimeout(() => {
-      const tab = [...document.querySelectorAll('#libTabs button')].find((b) => b.textContent.includes('背景'))
-      if (tab) tab.click()
-    }, 80)
-    log('在素材页点「用作本版式底图」即可换图')
+    openAssets('bg')
+    log('在素材抽屉里选一张，点「用作本版式底图」即可换图')
   })
 
   const up = document.getElementById('bgPosterUpload')
@@ -2377,16 +2438,60 @@ $('#downloadBtn').addEventListener('click', async () => {
 })
 
 $('#generateBtn').addEventListener('click', () => {
-  if (currentMode === 'local') {
-    scheduleRender()
-    log('已按当前配置生成素材（可点击「下载图片」保存）')
-  } else if (currentMode === 'ai') {
-    pickMode('ai')
+  if (currentMode === 'ai') {
     runAiGenerate()
-  } else {
-    log('请先在图片合成中选择素材')
+    return
   }
+  scheduleRender()
+  log('已按当前配置生成素材（可点击「下载图片」保存）')
 })
+
+/* 第 5 步：存为门店模板（存当前的布局 / 主题 / 全部内容） */
+const saveTplBtn = document.getElementById('saveTplBtn')
+if (saveTplBtn) {
+  saveTplBtn.addEventListener('click', async () => {
+    const oldText = saveTplBtn.textContent
+    try {
+      const sceneName = (SCENES.find((s) => s.id === currentScene) || {}).name || currentScene
+      const defName = (config.roomName ? config.roomName : sceneName) + '门牌'
+      const name = window.prompt('模板名称（出现在「模板库」里）', defName)
+      if (name === null) return
+      saveTplBtn.disabled = true
+      saveTplBtn.textContent = '正在保存…'
+      const tpl = await window.DP.Templates.save({
+        name: String(name || defName).slice(0, 24),
+        scene: currentScene,
+        layout: config.layout,
+        theme: config.themeId,
+        config: structuredClone(config),
+        thumb: previewThumb()
+      })
+      log('已存为门店模板：' + tpl.name)
+      if (window.DP_PAGES) window.DP_PAGES.refreshTemplates()
+    } catch (err) {
+      log('保存模板失败：' + (err.message || String(err)))
+      alert('保存模板失败：' + (err.message || String(err)))
+    } finally {
+      saveTplBtn.textContent = oldText
+      saveTplBtn.disabled = !window.DP.Auth.can('save')
+    }
+  })
+}
+
+/* 取当前预览的缩略图（给模板库卡片用），失败返回空串 */
+function previewThumb() {
+  try {
+    const src = document.querySelector('#previewHost canvas')
+    if (!src) return ''
+    const w = 260
+    const h = Math.round(w * src.height / src.width)
+    const c = document.createElement('canvas')
+    c.width = w
+    c.height = h
+    c.getContext('2d').drawImage(src, 0, 0, w, h)
+    return c.toDataURL('image/jpeg', 0.72)
+  } catch (e) { return '' }
+}
 
 /* ============ 图片合成（基础网格拼接） ============ */
 const composeImages = []
@@ -2411,70 +2516,52 @@ $('#composeRun').addEventListener('click', () => {
   log(`已载入 ${composeImages.length} 张素材，网格合成布局将在下一步实现`)
 })
 
-/* ============ 导航与视图切换 ============ */
-const TOOL_VIEW_MAP = { resize: '#panel-resize', watermark: '#panel-watermark', video: '#panel-video', offline: '#panel-offline', library: '#panel-library', settings: '#panel-settings' }
+/* ============ 页面路由（顶部五项导航） ============ */
 let offlineTool = null
-
-function switchView(nav) {
-  const allPanels = document.querySelectorAll(
-    '#panel-local,#panel-ai,#panel-compose,#panel-resize,#panel-watermark,#panel-video,#panel-offline,#panel-library,#panel-settings,.preview-panel'
-  )
-  allPanels.forEach((p) => p.classList.add('hidden'))
-  const topbar = document.querySelector('.topbar')
-  const modeTabs = document.getElementById('modeTabs')
-  // 离开场景入口页，回到正常视图
-  const entry = document.getElementById('sceneEntry')
-  if (entry) entry.hidden = true
-  document.querySelector('.workspace').hidden = false
-  const workspaceEl = document.querySelector('.workspace')
-
-  if (nav === 'template') {
-    workspaceEl.classList.remove('tool-view')
-    // 只显示当前模式对应的面板与预览，避免三个模式面板同时出现
-    document.getElementById('panel-' + currentMode).classList.remove('hidden')
-    document.querySelector('.preview-panel').classList.remove('hidden')
-    topbar.style.display = ''
-    modeTabs.style.display = ''
-    // 面板从隐藏状态恢复后，按新宽度重新适配预览画布
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      setTimeout(() => { try { fabricEditor.refresh() } catch (e) {} }, 120)
-    }))
-  } else if (nav === 'library') {
-    // 素材页：左侧素材 + 右侧预览
-    workspaceEl.classList.remove('tool-view')
-    document.getElementById('panel-library').classList.remove('hidden')
-    document.querySelector('.preview-panel').classList.remove('hidden')
-    topbar.style.display = ''
-    modeTabs.style.display = 'none'
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      setTimeout(() => { try { fabricEditor.refresh() } catch (e) {} }, 120)
-    }))
-  } else if (TOOL_VIEW_MAP[nav]) {
-    // 工具页没有画布，面板占满整个工作区，避免右侧大片空白
-    workspaceEl.classList.add('tool-view')
-    document.querySelector(TOOL_VIEW_MAP[nav]).classList.remove('hidden')
-    topbar.style.display = ''
-    modeTabs.style.display = 'none'
-  }
+let currentPage = 'template'
+const PAGE_TITLE = { template: '模板制作', library: '素材库', templates: '模板库', tools: '素材工具', logs: '操作日志', accounts: '账号管理' }
+const PAGE_PANEL = {
+  templates: '#panel-templates',
+  tools: '#panel-tools',
+  logs: '#panel-logs',
+  accounts: '#panel-accounts'
 }
 
-document.querySelectorAll('.nav-item[data-nav]').forEach((item) => {
-  item.addEventListener('click', () => {
-    document.querySelectorAll('.nav-item').forEach((n) => n.classList.remove('active'))
-    item.classList.add('active')
-    const nav = item.dataset.nav
-    const name = item.textContent.trim()
-    if (nav === 'template' || TOOL_VIEW_MAP[nav]) {
-      switchView(nav)
-      // 离线机位页：切进来时刷新登录态，首次进入自动拉一次列表
-      if (nav === 'offline' && offlineTool) offlineTool.open()
-    } else {
-      // 其余工具仍为占位，保持在当前视图
-      log(`「${name}」将在后续版本提供`)
-      document.querySelector('.nav-item[data-nav="template"]').classList.add('active')
-    }
-  })
-})
+function switchView(page) {
+  const workspaceEl = document.querySelector('.workspace')
+  const topbar = document.getElementById('topbar')
+  const wizardBar = document.getElementById('wizardBar')
+  document.querySelectorAll(
+    '#panel-local,#panel-compose,#panel-library,#panel-templates,#panel-tools,#panel-logs,#panel-accounts,' +
+    '#panel-resize,#panel-watermark,#panel-video,.preview-panel'
+  ).forEach((p) => p.classList.add('hidden'))
+  const entry = document.getElementById('sceneEntry')
+  if (entry) entry.hidden = true
+  workspaceEl.hidden = false
+  currentPage = page
+
+  if (page === 'template' || page === 'library') {
+    workspaceEl.classList.remove('tool-view')
+    workspaceEl.classList.toggle('lib-view', page === 'library')
+    document.getElementById(page === 'template' ? 'panel-local' : 'panel-library').classList.remove('hidden')
+    document.querySelector('.preview-panel').classList.remove('hidden')
+    if (topbar) topbar.style.display = ''
+    if (wizardBar) wizardBar.style.display = page === 'template' ? '' : 'none'
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      setTimeout(() => { try { fabricEditor.refresh() } catch (e) {} }, 120)
+    }))
+  } else if (PAGE_PANEL[page]) {
+    workspaceEl.classList.add('tool-view')
+    workspaceEl.classList.remove('lib-view')
+    const el = document.querySelector(PAGE_PANEL[page])
+    if (el) el.classList.remove('hidden')
+    if (topbar) topbar.style.display = 'none'
+    if (wizardBar) wizardBar.style.display = 'none'
+  }
+  document.dispatchEvent(new CustomEvent('dp:page', { detail: { page } }))
+  document.body.classList.toggle('page-mode', page !== 'template' && page !== 'library')
+}
+
 
 /* ============ 设置：门牌后台登录 / 插入官方模板 ============ */
 const ESL_SESSION_KEY = 'esl_platform_session_v1'
@@ -2695,52 +2782,235 @@ function setupPanelResize() {
   })
 }
 
-/* ============ 本地制作面板：横向选择条 ============ */
-function setupPanelTabs() {
+/* ============ 模板制作：五步引导（替代原先 7 个平级 tab） ============ */
+const WIZ_STEPS = [
+  { key: 'layout', name: '选择版式', desc: '先挑一套版式，门牌的信息结构就定下来了；右上角可切横屏 / 竖屏。', match: ['布局模板'] },
+  { key: 'style', name: '配色与背景', desc: '灯效主题 + 背景二选一；勾「背景图」后点「打开素材库选背景」挑底图，想要独一无二的底图可以用 AI 生成。', match: ['风格与配色', '背景设置'], ai: true },
+  { key: 'content', name: '填写内容', desc: '房间名必填，机位号与配置行按实际填；超过 6 行会自动缩字。', match: ['基础信息', '配置行管理'] },
+  { key: 'typo', name: '微调排版', desc: '先去上面「装饰素材」挑线条、纹理、机位牌、框框、纹样，再按需调字号、间距、颜色；不想调直接下一步。', match: ['排版调整'] },
+  { key: 'output', name: '生成素材', desc: '勾选要出的素材、确认目录，生成后可下载或存成门店模板。', match: ['输出设置'] }
+]
+let wizardStep = 0
+let wizardGo = () => {}
+
+function setupWizard() {
   const panel = document.getElementById('panel-local')
   if (!panel) return
-  const cards = Array.from(panel.querySelectorAll(':scope > .panel-scroll > .card'))
-  if (cards.length < 2) return
-  const ordered = cards.slice()
-  const layoutIdx = ordered.findIndex((c) => {
-    const t = c.querySelector('h3')
-    return t && t.textContent.includes('布局模板')
+  const scroller = panel.querySelector('.panel-scroll')
+  if (!scroller) return
+  const cards = Array.from(scroller.querySelectorAll(':scope > .card'))
+  const used = new Set()
+  const stepOfCard = new Map()
+
+  const bar = document.getElementById('stepList')
+  if (bar) bar.innerHTML = ''
+
+  const panes = WIZ_STEPS.map((step, i) => {
+    const pane = document.createElement('div')
+    pane.className = 'step-pane'
+    pane.dataset.step = String(i)
+    const head = document.createElement('div')
+    head.className = 'step-pane-head'
+    head.innerHTML = '<span class="step-chip">第 ' + (i + 1) + ' 步</span>' +
+      '<h2>' + step.name + '</h2><p>' + step.desc + '</p>'
+    pane.appendChild(head)
+    scroller.appendChild(pane)
+    step.cards = []
+    return pane
   })
-  if (layoutIdx > 0) ordered.unshift(ordered.splice(layoutIdx, 1)[0])
-  const bar = document.createElement('div')
-  bar.className = 'panel-tabs'
-  function activateTab(i) {
-    bar.querySelectorAll('button').forEach((b, j) => b.classList.toggle('active', j === i))
-    ordered.forEach((c, j) => { c.style.display = j === i ? '' : 'none' })
+
+  // 按卡片标题归位，保持原有顺序：先按步骤顺序收集
+  WIZ_STEPS.forEach((step, si) => {
+    step.match.forEach((title) => {
+      cards.forEach((card) => {
+        if (used.has(card)) return
+        const h = card.querySelector('h3')
+        if (h && h.textContent.trim().indexOf(title) === 0) {
+          used.add(card)
+          panes[si].appendChild(card)
+          step.cards.push(card)
+          stepOfCard.set(card, si)
+        }
+      })
+    })
+  })
+
+  // AI 生图并到第 2 步（配色与背景）
+  const aiPanel = document.getElementById('panel-ai')
+  if (aiPanel && WIZ_STEPS[1].ai) {
+    Array.from(aiPanel.querySelectorAll(':scope > .card')).forEach((card) => {
+      panes[1].appendChild(card)
+      used.add(card)
+      stepOfCard.set(card, 1)
+    })
+    aiPanel.remove()
   }
-  ordered.forEach((card, i) => {
-    const title = card.querySelector('h3')
-    const btn = document.createElement('button')
-    btn.type = 'button'
-    btn.textContent = title ? title.textContent.trim() : '设置' + (i + 1)
-    if (i === 0) btn.classList.add('active')
-    btn.addEventListener('click', () => activateTab(i))
-    bar.appendChild(btn)
+
+  // 素材库统一收进右侧「素材抽屉」：日常步骤里只留一个入口，素材一多也不挤在窄侧栏里翻
+  const libSection = document.getElementById('panel-library')
+  const assetBody = document.getElementById('assetBody')
+  if (libSection && assetBody) {
+    const bgPane = document.getElementById('libPaneBg')
+    if (bgPane) assetBody.appendChild(bgPane)
+    const libTabs = document.getElementById('libTabs')
+    const assetTabs = document.getElementById('assetTabs')
+    if (libTabs && assetTabs) assetTabs.appendChild(libTabs)
+    ;['libPaneLine', 'libPaneTexture', 'libPaneBooth', 'libPaneFrame', 'libPaneOrnament'].forEach((id) => {
+      const p = document.getElementById(id)
+      if (p) assetBody.appendChild(p)
+    })
+    libSection.remove()
+
+    // 第 4 步：装饰素材只留一排入口按钮，点开抽屉挑
+    const decoCard = document.createElement('div')
+    decoCard.className = 'card deco-card'
+    decoCard.id = 'decoDock'
+    decoCard.innerHTML = '<h3>装饰素材</h3>' +
+      '<p class="hint">线条、纹理、机位牌、框框、纹样都在素材抽屉里。点下面按钮打开，点一下应用（线条类是换标题下的分隔线），也能把素材拖到右侧预览的指定位置。</p>'
+    const btnRow = document.createElement('div')
+    btnRow.className = 'deco-btns'
+    btnRow.id = 'decoBtnRow'
+    decoCard.appendChild(btnRow)
+    panes[3].insertBefore(decoCard, panes[3].children[1] || null)
+    stepOfCard.set(decoCard, 3)
+    renderDecoButtons()
+  }
+
+  // 没归到步骤里的卡片兜底放到第 5 步，避免丢控件
+  cards.forEach((card) => {
+    if (!used.has(card)) {
+      panes[4].appendChild(card)
+      stepOfCard.set(card, 4)
+    }
   })
-  panel.insertBefore(bar, panel.firstChild)
-  ordered.forEach((c, i) => { c.style.display = i === 0 ? '' : 'none' })
-  // 供画布交互（如点击媒体区）从外部切换 tab
-  panel._activateTab = activateTab
-  panel._cards = ordered
+
+  // 步骤条
+  if (bar) {
+    WIZ_STEPS.forEach((step, i) => {
+      const li = document.createElement('li')
+      li.className = 'step-item'
+      li.innerHTML = '<span class="step-idx">' + (i + 1) + '</span>' +
+        '<span class="step-name">' + step.name + '</span>'
+      li.addEventListener('click', () => goStep(i))
+      bar.appendChild(li)
+    })
+  }
+
+  // 底部操作条
+  const foot = document.createElement('div')
+  foot.className = 'wizard-foot'
+  foot.innerHTML =
+    '<button type="button" class="btn btn-ghost" id="wizPrev">上一步</button>' +
+    '<span class="wizard-pos" id="wizPos">第 1 / 5 步</span>' +
+    '<button type="button" class="btn btn-outline" id="wizNext">下一步</button>' +
+    '<button type="button" class="btn btn-primary" id="wizDone">完成并生成</button>'
+  panel.appendChild(foot)
+
+  let stepAnimTimer = 0
+  function goStep(i) {
+    const n = WIZ_STEPS.length
+    const target = Math.max(0, Math.min(n - 1, Number(i) || 0))
+    const dir = target === wizardStep ? 0 : target > wizardStep ? 1 : -1
+    wizardStep = target
+    // 先归位滚动条，再播入场动画，避免新旧内容高度差造成跳动
+    scroller.scrollTop = 0
+    panes.forEach((p, j) => {
+      const isActive = j === wizardStep
+      p.classList.remove('step-in-forward', 'step-in-back')
+      p.hidden = !isActive
+      if (isActive && dir !== 0) {
+        void p.offsetWidth   // 强制重排，保证同一步反复进出也能重新触发动画
+        p.classList.add(dir > 0 ? 'step-in-forward' : 'step-in-back')
+      }
+    })
+    clearTimeout(stepAnimTimer)
+    stepAnimTimer = setTimeout(() => {
+      panes.forEach((p) => p.classList.remove('step-in-forward', 'step-in-back'))
+    }, 760)
+    if (bar) {
+      Array.from(bar.children).forEach((li, j) => {
+        li.classList.toggle('active', j === wizardStep)
+        li.classList.toggle('done', j < wizardStep)
+      })
+    }
+    const pos = document.getElementById('wizPos')
+    if (pos) {
+      pos.textContent = '第 ' + (wizardStep + 1) + ' / ' + n + ' 步'
+      pos.classList.remove('bump')
+      void pos.offsetWidth
+      pos.classList.add('bump')
+    }
+    const prev = document.getElementById('wizPrev')
+    if (prev) prev.disabled = wizardStep === 0
+    const next = document.getElementById('wizNext')
+    if (next) next.hidden = wizardStep === n - 1
+    const done = document.getElementById('wizDone')
+    if (done) done.hidden = wizardStep !== n - 1
+    scroller.scrollTop = 0
+  }
+  wizardGo = goStep
+
+  document.getElementById('wizPrev').addEventListener('click', () => goStep(wizardStep - 1))
+  // 第 3 步房间名必填：没填就不让往下走
+  function requireRoomName() {
+    if (wizardStep !== 2) return true
+    const rn = document.getElementById('roomName')
+    if (rn && !rn.value.trim()) {
+      log('房间名是必填项，填好再进入下一步')
+      rn.focus()
+      rn.classList.add('field-error')
+      setTimeout(() => rn.classList.remove('field-error'), 1600)
+      return false
+    }
+    return true
+  }
+  document.getElementById('wizNext').addEventListener('click', () => {
+    if (requireRoomName()) goStep(wizardStep + 1)
+  })
+  document.getElementById('wizDone').addEventListener('click', () => {
+    if (!requireRoomName()) return
+    const g = document.getElementById('generateBtn')
+    if (g) g.click()
+  })
+
+  // 供画布交互（如点击媒体区）从外部跳步
+  panel._activateTab = (i) => {
+    const card = cards[i]
+    const si = card && stepOfCard.has(card) ? stepOfCard.get(card) : 0
+    goStep(si)
+  }
+  panel._cards = cards
+  panel._stepOfCard = stepOfCard
+  goStep(0)
 }
 
-/* 素材页：顶部选择条（配置图标 / 背景图片 / 线条素材 / 纹理素材 / 机位素材 / 框框素材）+ 左素材右预览 */
-// 素材类目按场景归属：网吧电竞 6 类全有；餐饮 / 酒店 / 固定门牌只留「背景图片」（各自版式底图 + 自传图）
+/* 装饰素材：选择条（线条 / 纹理 / 机位 / 框框 / 纹样），放在第 4 步「微调排版」里 */
+// 背景图独立成第 2 步的「背景图片库」；配置图标走每行的「素材库」弹窗，这里不再重复列
+// 素材类目按场景归属：网吧电竞 5 类全有；餐饮 / 酒店 / 固定门牌只留「纹样素材」
 const LIB_PANES = [
-  { id: 'icon', name: '配置图标', sel: '#libPaneIcon', scenes: ['esports'] },
-  { id: 'bg', name: '背景图片', sel: '#libPaneBg', scenes: ['esports', 'dining', 'hotel', 'fixed'] },
   { id: 'line', name: '线条素材', sel: '#libPaneLine', scenes: ['esports'] },
   { id: 'texture', name: '纹理素材', sel: '#libPaneTexture', scenes: ['esports'] },
   { id: 'booth', name: '机位素材', sel: '#libPaneBooth', scenes: ['esports'] },
   { id: 'frame', name: '框框素材', sel: '#libPaneFrame', scenes: ['esports'] },
   { id: 'ornament', name: '纹样素材', sel: '#libPaneOrnament', scenes: ['dining', 'hotel', 'fixed'] }
 ]
-let libActivePane = 'icon'
+let libActivePane = 'line'
+
+// 第 4 步的装饰素材入口按钮：随场景可用类目重建
+function renderDecoButtons() {
+  const row = document.getElementById('decoBtnRow')
+  if (!row) return
+  row.innerHTML = ''
+  LIB_PANES.filter((p) => p.scenes.includes(currentScene)).forEach((p) => {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.className = 'deco-btn'
+    b.dataset.pane = p.id
+    b.innerHTML = '<span>' + p.name.replace('素材', '') + '</span><small>打开挑选</small>'
+    b.addEventListener('click', () => openAssets('deco', p.id))
+    row.appendChild(b)
+  })
+}
 
 function setupLibTabs() {
   const bar = document.getElementById('libTabs')
@@ -3275,7 +3545,6 @@ function setupFrameDrop() {
 async function init() {
   config.scene = currentScene
   renderTabs('sceneTabs', SCENES, currentScene, pickScene)
-  renderTabs('modeTabs', MODES, currentMode, pickMode)
   renderThemeSelect()
   setupBackground()
   setupBgPosterPanel()
@@ -3296,7 +3565,7 @@ async function init() {
   setupWatermarkTool()
   setupVideoTool()
   setupPanelResize()
-  setupPanelTabs()
+  setupWizard()
   setupLibTabs()
   syncSceneHints()
   renderIconLib()
@@ -3310,17 +3579,7 @@ async function init() {
   setupFrameDrop()
   setupFreeform()
   renderFreeformPanel()
-  offlineTool = setupComputerCleaner({
-    getSession: loadEslSession,
-    onGoLogin: () => {
-      const nav = document.querySelector('.nav-item[data-nav="settings"]')
-      if (nav) nav.click()
-    },
-    log
-  })
-  setupSettings()
   setupAIGen()
-  setupEslInsert()
   $('#roomName').value = config.roomName
   $('#subtitle').value = config.subtitle
   $('#machineNo').value = config.machineNo
@@ -3344,4 +3603,36 @@ async function init() {
   enterEditor(false)
 }
 
-init()
+/* ============ 对外接口：模板库套用、账号门禁等页面脚本调用 ============ */
+window.DP_APP = {
+  /* 取当前配置与所处状态（深拷贝，避免外部改到运行时对象） */
+  getConfig: () => structuredClone(config),
+  getScene: () => currentScene,
+  getPage: () => currentPage,
+  /* 套用一套模板配置：布局 / 主题 / 内容 / 排版全部覆盖 */
+  applyConfig(cfg) {
+    if (!cfg || typeof cfg !== 'object') return
+    Object.keys(cfg).forEach((k) => { config[k] = structuredClone(cfg[k]) })
+    currentScene = config.scene || currentScene
+    config.scene = currentScene
+    renderTabs('sceneTabs', SCENES, currentScene, pickScene)
+    const themeSel = document.getElementById('themeSelect')
+    if (themeSel) themeSel.value = config.themeId
+    if (typeof updateThemeItems === 'function') updateThemeItems()
+    renderItemRows()
+    applyLayout(config.layout)
+    renderLayoutInline()
+    setupLibTabs()
+    applyBgEnabledUI()
+    syncSceneHints()
+    syncAllControls()
+    scheduleRender()
+  },
+  switchView,
+  goStep: (i) => { if (typeof wizardGo === 'function') wizardGo(i) },
+  refresh: () => { try { fabricEditor.refresh() } catch (e) {} },
+  thumb: () => previewThumb()
+}
+
+window.DP_APP.ready = init()
+

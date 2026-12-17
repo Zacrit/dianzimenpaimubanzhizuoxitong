@@ -8,6 +8,7 @@
     "start": "node src/cli.js",
     "desktop": "electron .",
     "dist": "electron-builder --win nsis portable",
+    "serve": "node scripts/serve-web.cjs",
     "test": "node --test \"test/**/*.test.js\""
   },
   "build": {

@@ -16,19 +16,33 @@ async function F() {
 }
 
 /* ============ 字体：@font-face 注册并确保就绪 ============ */
-const registeredFonts = new Set()
-async function ensureFont(family) {
-  for (const f of FONT_OPTIONS) {
-    if (registeredFonts.has(f.family)) continue
-    const url = new URL('../vendor/fonts/' + f.file, import.meta.url).href
-    const face = new FontFace(f.family, `url("${url}")`)
-    await face.load()
-    document.fonts.add(face)
-    registeredFonts.add(f.family)
+// 按需加载：只下载当前用到的那个字体文件（每个字体 TTF 9–11MB，5 个全下要 50MB+，会拖慢首屏）；
+// 其它字体等用户真的切换字体时再加载，同一个字体只下载/注册一次
+const fontPromises = new Map() // family -> Promise
+async function loadFontFamily(family) {
+  const opt = FONT_OPTIONS.find((f) => f.family === family)
+  if (!opt) throw new Error('未知字体：' + family)
+  const url = new URL('../vendor/fonts/' + opt.file, import.meta.url).href
+  const face = new FontFace(opt.family, `url("${url}")`)
+  await face.load()
+  document.fonts.add(face)
+}
+function ensureFont(family) {
+  const fam = FONT_OPTIONS.some((f) => f.family === family) ? family : FONT_OPTIONS[0].family
+  if (!fontPromises.has(fam)) {
+    const p = (async () => {
+      try {
+        await loadFontFamily(fam)
+        await document.fonts.load(`400 16px "${fam}"`)
+        await document.fonts.load(`700 16px "${fam}"`)
+      } catch (e) {
+        fontPromises.delete(fam) // 失败允许下次重试
+        throw e
+      }
+    })()
+    fontPromises.set(fam, p)
   }
-  await document.fonts.load(`400 16px "${family}"`)
-  await document.fonts.load(`700 16px "${family}"`)
-  await document.fonts.ready
+  return fontPromises.get(fam)
 }
 const ZERO = { x: 0, y: 0 }
 const rowOff = (item, part) => (item.offsets && item.offsets[part]) || ZERO

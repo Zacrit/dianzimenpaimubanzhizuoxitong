@@ -5,6 +5,7 @@ const https = require('node:https')
 const fs = require('node:fs')
 const path = require('node:path')
 const crypto = require('node:crypto')
+const dpApi = require('./dp-api.cjs')
 
 const root = path.resolve(__dirname, '..', 'web')
 const port = Number(process.env.PORT) || 8088
@@ -380,26 +381,48 @@ async function handleApi(req, res) {
 }
 
 const server = http.createServer((req, res) => {
+  if (req.url && (req.url.startsWith('/api/') || req.url.startsWith('/api?'))) {
+    dpApi.handle(req, res)
+    return
+  }
   if (req.url && req.url.startsWith('/local-api/')) {
     handleApi(req, res)
     return
   }
 
-  let urlPath = decodeURIComponent(req.url.split('?')[0])
+  const urlObj = new URL(req.url, 'http://localhost')
+  let urlPath = decodeURIComponent(urlObj.pathname)
   if (urlPath === '/') urlPath = '/index.html'
   const filePath = path.join(root, urlPath)
   if (!filePath.startsWith(root)) {
     res.writeHead(403)
     return res.end('Forbidden')
   }
-  fs.readFile(filePath, (err, data) => {
-    if (err) {
+  fs.stat(filePath, (err, st) => {
+    if (err || !st.isFile()) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' })
       return res.end('404 Not Found: ' + urlPath)
     }
     const ext = path.extname(filePath).toLowerCase()
-    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': 'no-cache' })
-    res.end(data)
+    const etag = 'W/"' + st.size.toString(16) + '-' + Math.floor(st.mtimeMs).toString(16) + '"'
+    // 缓存策略：库文件/字体（vendor）和版本化的 js/css 允许浏览器缓存，其余（含 index.html）每次用 ETag 校验（没改就 304，不重传）
+    let cache = 'no-cache'
+    if (urlPath.startsWith('/vendor/')) cache = 'public, max-age=86400'
+    else if (urlPath.startsWith('/assets/')) cache = 'public, max-age=3600'
+    else if (urlObj.searchParams.has('v') && (ext === '.js' || ext === '.mjs' || ext === '.css')) cache = 'public, max-age=3600'
+    const headers = { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': cache, 'ETag': etag }
+    if (req.headers['if-none-match'] === etag) {
+      res.writeHead(304, headers)
+      return res.end()
+    }
+    fs.readFile(filePath, (err2, data) => {
+      if (err2) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' })
+        return res.end('404 Not Found: ' + urlPath)
+      }
+      res.writeHead(200, headers)
+      res.end(data)
+    })
   })
 })
 
@@ -412,4 +435,6 @@ server.listen(port, '0.0.0.0', () => {
     })
   })
   console.log('门牌后台接口代理: POST /local-api/login、POST /local-api/upload-image、POST /local-api/upload-template、POST /local-api/computers、POST /local-api/delete-computer')
+  console.log('数据后台: /api/*（账号 / 操作日志 / 门店模板库，局域网多台电脑共用同一份数据）')
+  console.log('SQLite 数据库: ' + dpApi.info().dbPath)
 })

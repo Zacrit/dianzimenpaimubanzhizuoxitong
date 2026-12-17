@@ -28,3 +28,7 @@ Thumbs.db
 *credentials*
 *credential*
 *.token
+官方后台接口
+
+# 后台数据库（运行时生成，账号 / 操作日志 / 门店模板库）
+data/

@@ -5,53 +5,45 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>电子门牌模板制作系统</title>
   <link rel="stylesheet" href="css/style.css?v=20261127h" />
+  <link rel="stylesheet" href="css/modules.css?v=20261218a" />
 </head>
-<body>
-  <aside class="sidebar">
-    <div class="brand">
+<body class="auth-pending">
+  <header class="appbar">
+    <div class="appbar-brand">
       <span class="brand-logo">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 21V9"/></svg>
       </span>
+      <div class="brand-text">
+        <b>电子门牌模板制作系统</b>
+        <small>V2.0.0</small>
+      </div>
     </div>
-    <nav class="nav">
-      <a class="nav-item active" data-nav="template">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
-        <span class="nav-text">模板</span>
-      </a>
-      <a class="nav-item" data-nav="library">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h18M3 12h18M3 17h12"/></svg>
-        <span class="nav-text">素材</span>
-      </a>
-      <div class="nav-sep"></div>
-      <a class="nav-item" data-nav="resize">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="m21 17-5-5-8 8"/></svg>
-        <span class="nav-text">调整</span>
-      </a>
-      <a class="nav-item" data-nav="watermark">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/></svg>
-        <span class="nav-text">去水印</span>
-      </a>
-      <a class="nav-item" data-nav="video">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="15" height="14" rx="2"/><path d="m17 9 5-3v12l-5-3"/></svg>
-        <span class="nav-text">视频</span>
-      </a>
-      <a class="nav-item" data-nav="offline">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="m9.5 8.5 5 5M14.5 8.5l-5 5"/></svg>
-        <span class="nav-text">离线机位</span>
-      </a>
+    <nav class="appnav" id="appNav">
+      <button type="button" class="appnav-item active" data-page="template">模板制作</button>
+      <button type="button" class="appnav-item" data-page="templates">模板库</button>
+      <button type="button" class="appnav-item" data-page="tools">素材工具</button>
+      <button type="button" class="appnav-item" data-page="logs">操作日志</button>
+      <button type="button" class="appnav-item" data-page="accounts">账号管理</button>
     </nav>
-    <a class="nav-item nav-bottom" data-nav="settings">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/><line x1="4.9" y1="4.9" x2="7" y2="7"/><line x1="17" y1="17" x2="19.1" y2="19.1"/><line x1="4.9" y1="19.1" x2="7" y2="17"/><line x1="17" y1="7" x2="19.1" y2="4.9"/></svg>
-      <span class="nav-text">设置</span>
-    </a>
-  </aside>
+    <div class="appbar-user">
+      <button type="button" class="user-chip" id="userChip" title="当前账号">
+        <span class="avatar" id="userAvatar">—</span>
+        <span class="user-meta"><b id="userName">未登录</b><small id="userRole">—</small></span>
+      </button>
+      <button type="button" class="btn-logout" id="logoutBtn" title="退出登录">退出</button>
+    </div>
+  </header>
 
   <main class="main">
-    <header class="topbar">
+    <header class="topbar" id="topbar">
       <div class="tabs scene-tabs" id="sceneTabs"></div>
-      <button class="btn btn-primary" id="generateBtn" type="button">生成素材</button>
+      <div class="topbar-actions">
+        <button class="btn btn-primary" id="generateBtn" type="button">生成素材</button>
+      </div>
     </header>
-    <div class="tabs mode-tabs" id="modeTabs"></div>
+    <div class="wizard-bar" id="wizardBar">
+      <ol class="steps" id="stepList"></ol>
+    </div>
 
     <div class="workspace">
       <!-- 设置 -->
@@ -173,7 +165,7 @@
           </div>
 
           <div id="bgImageControls" hidden>
-            <button type="button" id="pickBgImageBtn" class="btn-secondary">插入背景图</button>
+            <button type="button" id="pickBgImageBtn" class="btn-secondary">打开素材库选背景</button>
             <div id="bgImagePreview" class="bg-image-preview"><span class="hint">未选择背景图，点击上方按钮从素材库选择</span></div>
           </div>
 
@@ -369,9 +361,9 @@
             <button class="btn btn-outline" id="downloadBtn" type="button">下载图片</button>
           </div>
           <div class="btn-row" style="margin-top:10px">
-            <button class="btn btn-primary" id="eslInsertBtn" type="button">插入官方模板</button>
+            <button class="btn btn-primary" id="saveTplBtn" type="button">存为门店模板</button>
           </div>
-          <p class="hint" id="eslInsertHint">上传到门牌后台「官方模板」库；需先在「设置」里登录。</p>
+          <p class="hint" id="saveTplHint">保存后在「模板库」里可一键复用；模板名默认取场景 + 房间名。</p>
         </div>
         </div>
       </section>
@@ -437,7 +429,7 @@
       <section class="config-panel hidden" id="panel-resize">
         <div class="card">
           <h3>图片尺寸调整</h3>
-          <p class="hint">上传一张图片，自动生成两种规格：大图 800×1280 JPG（96dpi，居中裁剪填满）；小图 400×640 PNG（等比缩小）。</p>
+          <p class="hint">宽高自己填，也能点下面快捷尺寸。选「裁剪填满」输出不会留白边，选「完整留边」则整张图都在、边上补背景色。</p>
           <label class="upload-drop" id="resizeDrop">
             <input type="file" id="resizeFile" accept="image/*" hidden />
             <span class="upload-drop-icon">+</span>
@@ -450,9 +442,39 @@
               <div id="resizeSrcDim" class="tool-info"></div>
             </div>
           </div>
+
+          <div class="size-block">
+            <div class="size-head"><span>目标尺寸</span><span class="tool-info" id="resizeOutInfo">-</span></div>
+            <div class="size-inputs">
+              <label>宽 <input type="number" id="resizeW" min="16" max="8192" step="1" value="800" /> px</label>
+              <span class="size-x">×</span>
+              <label>高 <input type="number" id="resizeH" min="16" max="8192" step="1" value="1280" /> px</label>
+              <label class="size-lock"><input type="checkbox" id="resizeLockRatio" /> 锁定原图比例</label>
+            </div>
+            <div class="size-presets" id="resizePresets">
+              <button type="button" data-w="800" data-h="1280" class="size-preset active">门牌竖版 800×1280</button>
+              <button type="button" data-w="400" data-h="640" class="size-preset">小图 400×640</button>
+              <button type="button" data-w="1920" data-h="1080" class="size-preset">横版 1920×1080</button>
+              <button type="button" data-w="800" data-h="400" class="size-preset">媒体区 800×400</button>
+            </div>
+            <div class="size-options">
+              <label class="size-mode"><input type="radio" name="resizeFit" value="cover" checked /> 裁剪填满（无白边）</label>
+              <label class="size-mode"><input type="radio" name="resizeFit" value="contain" /> 完整留边</label>
+              <label class="size-mode">格式
+                <select id="resizeFormat">
+                  <option value="jpg">JPG（96dpi）</option>
+                  <option value="png">PNG</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <div class="tool-out" id="resizeOutWrap" hidden>
+            <img id="resizeOutImg" alt="输出预览" />
+          </div>
+
           <div class="card-actions tool-actions" id="resizeActions" hidden>
-            <button class="btn btn-primary" id="downloadBig" type="button">下载大图 JPG（800×1280 / 96dpi）</button>
-            <button class="btn btn-outline" id="downloadSmall" type="button">下载小图 PNG（400×640）</button>
+            <button class="btn btn-primary" id="resizeDownload" type="button">按当前尺寸下载</button>
             <span id="resizeStatus" class="tool-info"></span>
           </div>
         </div>
@@ -500,7 +522,7 @@
       <section class="config-panel hidden" id="panel-video">
         <div class="card">
           <h3>视频格式转换</h3>
-          <p class="hint">上传视频，转换为 H.264 编码的 MP4（AAC 音频），并自动控制在 10MB 以内，可直接用于网页播放。</p>
+          <p class="hint">转成 H.264 编码的 MP4（AAC 音频），并自动控制在 10MB 以内，可直接用于网页播放。宽高也能自己填：比如门牌媒体区是 800×400，按这个尺寸输出后播放就不会有黑边。</p>
           <label class="upload-drop" id="videoDrop">
             <input type="file" id="videoFile" accept="video/*" hidden />
             <span class="upload-drop-icon">+</span>
@@ -513,6 +535,28 @@
               <div id="videoSrcDim" class="tool-info"></div>
             </div>
           </div>
+
+          <div class="size-block">
+            <div class="size-head"><span>输出尺寸</span><span class="tool-info" id="videoOutInfo">-</span></div>
+            <div class="size-inputs">
+              <label>宽 <input type="number" id="videoW" min="16" max="4096" step="2" value="800" /> px</label>
+              <span class="size-x">×</span>
+              <label>高 <input type="number" id="videoH" min="16" max="4096" step="2" value="400" /> px</label>
+              <label class="size-lock"><input type="checkbox" id="videoLockRatio" /> 锁定源比例</label>
+            </div>
+            <div class="size-presets" id="videoPresets">
+              <button type="button" data-w="800" data-h="400" class="size-preset active">门牌媒体区 800×400</button>
+              <button type="button" data-w="800" data-h="450" class="size-preset">竖版媒体 800×450</button>
+              <button type="button" data-w="1280" data-h="800" class="size-preset">横屏 1280×800</button>
+              <button type="button" data-w="0" data-h="0" class="size-preset">保持原尺寸</button>
+            </div>
+            <div class="size-options">
+              <label class="size-mode"><input type="radio" name="videoFit" value="cover" checked /> 裁剪填满（无黑边）</label>
+              <label class="size-mode"><input type="radio" name="videoFit" value="contain" /> 完整留边（补黑边）</label>
+            </div>
+            <p class="hint size-hint">源视频比例和输出不一致时：裁剪填满会居中裁掉多余的边，画面铺满不留黑边；完整留边则整幅保留、两侧补黑。</p>
+          </div>
+
           <div class="progress-wrap" id="videoProgressWrap" hidden>
             <div class="progress-bar"><div class="progress-fill" id="videoProgressFill"></div></div>
             <div id="videoProgressText" class="tool-info">准备中…</div>
@@ -630,6 +674,165 @@
         </div>
       </section>
 
+      <!-- 模板库 -->
+      <section class="config-panel hidden page-full" id="panel-templates">
+        <div class="page-scroll">
+          <div class="page-head">
+            <div class="page-title">
+              <h2>门店模板库</h2>
+              <p>调好的版式存成模板，下次一键套用；模板按场景分组，可复制、改名、删除。</p>
+            </div>
+            <div class="page-head-actions">
+              <input type="search" id="tplSearch" placeholder="搜模板名 / 房间名" />
+              <button class="btn btn-outline" id="tplSaveCurrent" type="button">把当前门牌存为模板</button>
+            </div>
+          </div>
+          <div class="tpl-layout">
+            <aside class="tpl-rail" id="tplRail"></aside>
+            <div class="tpl-main">
+              <div class="tpl-grid" id="tplGrid"></div>
+              <div class="empty-state" id="tplEmpty" hidden>
+                <b>还没有门店模板</b>
+                <span>在「模板制作」里调好一版，第 5 步点「存为门店模板」就会出现在这里。</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 素材工具 -->
+      <section class="config-panel hidden page-full" id="panel-tools">
+        <div class="page-scroll">
+          <div class="page-head">
+            <div class="page-title">
+              <h2>素材工具</h2>
+              <p>尺寸调整、去水印、视频转码三个小工具，处理完成自动记入下方处理记录。</p>
+            </div>
+          </div>
+          <div class="subtabs" id="toolTabs">
+            <button type="button" class="active" data-tool="resize">图片尺寸调整</button>
+            <button type="button" data-tool="watermark">图片去水印</button>
+            <button type="button" data-tool="video">视频格式转换</button>
+          </div>
+          <div class="tool-host" id="toolHost"></div>
+          <div class="card tool-history">
+            <div class="card-head-inline">
+              <h3>处理记录</h3>
+              <span class="hint">最近 20 条，本机保存</span>
+            </div>
+            <table class="data-table">
+              <thead><tr><th style="width:150px">时间</th><th style="width:150px">工具</th><th>文件</th><th style="width:150px">结果</th></tr></thead>
+              <tbody id="toolHistoryRows"></tbody>
+            </table>
+            <div class="empty-state tight" id="toolHistoryEmpty" hidden>还没有处理记录</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 操作日志 -->
+      <section class="config-panel hidden page-full" id="panel-logs">
+        <div class="page-scroll">
+          <div class="page-head">
+            <div class="page-title">
+              <h2>操作日志</h2>
+              <p>谁在什么时候做了什么，默认保留 90 天、最多 2000 条，可导出 CSV 存档。</p>
+            </div>
+            <div class="page-head-actions">
+              <label class="log-switch" id="logSwitchWrap" title="操作日志总开关（仅管理员可操作）">
+                <span class="log-switch-label">操作日志</span>
+                <input type="checkbox" id="logSwitch" />
+                <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+                <b id="logSwitchState">已开启</b>
+              </label>
+              <button class="btn btn-outline" id="logExport" type="button">导出 CSV</button>
+              <button class="btn btn-ghost" id="logPrune" type="button">清理 90 天前</button>
+            </div>
+          </div>
+          <div class="log-off-banner" id="logOffBanner" hidden>
+            <b>操作日志已关闭</b>
+            <span>当前所有人的操作都不会被记录，直到管理员重新打开开关。</span>
+          </div>
+          <div class="filter-bar">
+            <select id="logModule"><option value="all">全部模块</option></select>
+            <select id="logResult">
+              <option value="all">全部结果</option>
+              <option value="成功">成功</option>
+              <option value="失败">失败</option>
+            </select>
+            <input type="date" id="logFrom" />
+            <span class="filter-sep">至</span>
+            <input type="date" id="logTo" />
+            <input type="search" id="logKeyword" placeholder="搜操作员 / 动作 / 对象" />
+            <button class="btn btn-outline btn-sm" id="logReset" type="button">重置</button>
+            <span class="log-count" id="logCount"></span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table log-table">
+              <thead>
+                <tr>
+                  <th style="width:150px">时间</th>
+                  <th style="width:140px">操作员</th>
+                  <th style="width:104px">模块</th>
+                  <th style="width:120px">动作</th>
+                  <th>对象</th>
+                  <th style="width:66px">结果</th>
+                  <th style="width:180px">备注</th>
+                </tr>
+              </thead>
+              <tbody id="logRows"></tbody>
+            </table>
+          </div>
+          <div class="empty-state" id="logEmpty" hidden>
+            <b>没有符合条件的记录</b>
+            <span>换个筛选条件，或先去「模板制作」做几步操作。</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 账号管理 -->
+      <section class="config-panel hidden page-full" id="panel-accounts">
+        <div class="page-scroll">
+          <div class="page-head">
+            <div class="page-title">
+              <h2>账号管理</h2>
+              <p>三档角色：管理员、设计员、查看者。建号、改角色、停用、重置密码都会写进操作日志。</p>
+            </div>
+            <div class="page-head-actions">
+              <button class="btn btn-primary" id="addAccountBtn" type="button">+ 新建账号</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head-inline">
+              <h3>账号列表</h3>
+              <span class="hint" id="accCount"></span>
+            </div>
+            <table class="data-table acc-table">
+              <thead>
+                <tr>
+                  <th>账号</th>
+                  <th>姓名</th>
+                  <th style="width:110px">角色</th>
+                  <th style="width:160px">最近登录</th>
+                  <th style="width:88px">状态</th>
+                  <th style="width:240px">操作</th>
+                </tr>
+              </thead>
+              <tbody id="accRows"></tbody>
+            </table>
+          </div>
+          <div class="card">
+            <h3>角色权限</h3>
+            <table class="data-table perm-table">
+              <thead>
+                <tr><th style="width:150px">角色</th><th>制作门牌</th><th>保存模板</th><th>素材工具</th><th>账号管理</th><th>查看日志</th></tr>
+              </thead>
+              <tbody id="permRows"></tbody>
+            </table>
+            <p class="hint">密码加盐 SHA-256 哈希存储，连续 5 次输错锁定 10 分钟；删除账号不影响已生成的素材与日志。</p>
+          </div>
+        </div>
+      </section>
+
       <!-- 面板宽度拖拽手柄 -->
       <div class="panel-resizer" id="panelResizer" title="拖动调整左侧面板宽度"></div>
 
@@ -672,7 +875,9 @@
     </footer>
   </main>
 
-  <script type="module" src="js/app.js?v=20261127h"></script>
+  <script src="js/dp-core.js?v=20261217b"></script>
+  <script type="module" src="js/app.js?v=20261218a"></script>
+  <script type="module" src="js/dp-pages.js?v=20261218a"></script>
 
   <!-- 布局选择界面（缩略图画廊） -->
   <div id="layoutModal" class="modal-mask" hidden>
@@ -685,15 +890,26 @@
       <div class="layout-grid" id="layoutGrid"></div>
     </div>
   </div>
-  <!-- 背景图选择弹窗 -->
-  <div id="bgImageModal" class="modal-mask" hidden>
-    <div class="modal layout-modal">
-      <div class="modal-head">
-        <h3>选择背景图</h3>
-        <button type="button" id="bgImageClose" class="modal-close" title="关闭">×</button>
+  <!-- 素材抽屉：背景图 / 装饰素材统一在这里挑，大网格 + 分类 + 搜索 -->
+  <div id="assetModal" class="asset-mask" hidden>
+    <div class="asset-drawer" role="dialog" aria-label="素材库">
+      <div class="asset-head">
+        <div class="asset-title">
+          <h3 id="assetTitle">素材库</h3>
+          <p id="assetSub">点一张立即应用，可连续挑</p>
+        </div>
+        <button type="button" class="modal-close" id="assetClose" title="关闭（Esc）">×</button>
       </div>
-      <p class="modal-sub">从素材库选择一张纯背景图作为门牌背景（无文字）</p>
-      <div class="layout-grid" id="bgImageGrid"></div>
+      <div class="asset-tools">
+        <input type="search" id="assetSearch" placeholder="搜素材名称…" />
+        <span class="asset-count" id="assetCount"></span>
+      </div>
+      <div class="asset-tabs" id="assetTabs"></div>
+      <div class="asset-body" id="assetBody"></div>
+      <div class="asset-foot">
+        <span id="assetHint">选中的素材会立即应用到当前画布</span>
+        <button type="button" class="btn btn-primary btn-sm" id="assetDone">完成</button>
+      </div>
     </div>
   </div>
 </body>

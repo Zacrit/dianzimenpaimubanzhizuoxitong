@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>电子门牌模板制作系统 · 分步引导界面示意</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; background: #dfe4ec; color: #1f2937; font-size: 15px; }
+  .screen {
+    width: 1600px; height: 1000px; background: #f4f6f9;
+    position: relative; overflow: hidden; margin: 0 auto 24px; border-bottom: 1px solid #c9d2df;
+  }
+  .topbar { height: 56px; background: #fff; border-bottom: 1px solid #e3e8ef; display: flex; align-items: center; padding: 0 20px; gap: 14px; }
+  .logo { width: 30px; height: 30px; border-radius: 8px; color: #fff; font-size: 16px; display: flex; align-items: center; justify-content: center; font-weight: 700; background: linear-gradient(135deg, #2b7de9, #1a5fc4); }
+  .brand { font-size: 16px; font-weight: 600; letter-spacing: .3px; }
+  .brand small { display: block; font-size: 11px; color: #94a3b8; font-weight: 400; letter-spacing: 0; margin-top: 1px; }
+  .scenes { display: flex; gap: 6px; margin-left: 26px; }
+  .pill { padding: 7px 15px; border-radius: 8px; border: 1px solid #e3e8ef; background: #fff; color: #4b5563; font-size: 14px; }
+  .pill.on { background: #eaf2fe; border-color: #b9d4fb; color: #2b7de9; font-weight: 600; }
+  .topbar .right { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+  .btn { border-radius: 8px; font-size: 14px; padding: 8px 16px; border: 1px solid #dbe7f8; background: #f1f5fb; color: #2b7de9; }
+  .btn-primary { background: #2b7de9; color: #fff; border-color: #2b7de9; font-weight: 600; }
+  .btn-lg { padding: 10px 22px; font-size: 14.5px; }
+  .btn-disabled { background: #f3f5f9; color: #b6bfcc; border-color: #e9edf3; }
+
+  .stepbar { height: 82px; background: #fff; border-bottom: 1px solid #e3e8ef; display: flex; align-items: center; padding: 0 28px; }
+  .step { display: flex; align-items: center; gap: 10px; }
+  .dot { width: 26px; height: 26px; border-radius: 50%; background: #eef2f7; color: #94a3b8; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; border: 1px solid #e3e8ef; }
+  .step.done .dot { background: #2b7de9; color: #fff; border-color: #2b7de9; }
+  .step.on .dot { background: #fff; color: #2b7de9; border-color: #2b7de9; box-shadow: 0 0 0 4px #e8f1fe; }
+  .step .txt b { display: block; font-size: 14.5px; font-weight: 600; color: #1f2937; }
+  .step .txt i { display: block; font-style: normal; font-size: 11.5px; color: #94a3b8; margin-top: 2px; }
+  .step.wait .txt b { color: #94a3b8; font-weight: 500; }
+  .line { width: 42px; height: 2px; background: #e3e8ef; margin: 0 14px; }
+  .line.pass { background: #9cc3f5; }
+  .stepbar .hint { margin-left: auto; font-size: 12.5px; color: #94a3b8; }
+
+  .body { position: absolute; left: 0; right: 0; top: 138px; bottom: 66px; padding: 18px 26px; display: grid; grid-template-columns: 712px 1fr; gap: 18px; align-items: stretch; }
+  .card { background: #fff; border: 1px solid #e3e8ef; border-radius: 12px; padding: 20px 22px; display: flex; flex-direction: column; }
+  .card h2 { font-size: 19px; font-weight: 700; }
+  .card .sub { font-size: 13px; color: #6b7280; margin-top: 7px; line-height: 1.7; }
+  .sec-title { font-size: 14px; font-weight: 700; color: #1f2937; margin: 18px 0 10px; display: flex; align-items: center; gap: 8px; }
+  .sec-title em { font-style: normal; font-size: 11px; font-weight: 400; color: #94a3b8; }
+  .fill { margin-top: auto; }
+
+  .layout-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .layout { border: 1.5px solid #e3e8ef; border-radius: 10px; overflow: hidden; background: #fff; }
+  .layout.on { border-color: #2b7de9; box-shadow: 0 6px 16px rgba(43,125,233,.16); }
+  .layout .thumb { height: 186px; background: #0b1220; position: relative; overflow: hidden; }
+  .layout .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .layout .flag { position: absolute; right: 8px; top: 8px; background: #2b7de9; color: #fff; font-size: 11px; padding: 3px 8px; border-radius: 20px; }
+  .layout .cap { padding: 10px 11px 12px; }
+  .layout .cap b { font-size: 13.5px; }
+  .layout .cap p { font-size: 11.5px; color: #7c8798; line-height: 1.6; margin-top: 4px; }
+  .specs { display: flex; gap: 10px; margin-top: 14px; }
+  .spec { flex: 1; border: 1px solid #eceff4; border-radius: 9px; padding: 10px 12px; }
+  .spec b { font-size: 12.5px; display: block; }
+  .spec span { font-size: 11.5px; color: #7c8798; display: block; margin-top: 4px; }
+
+  .themes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .theme { border: 1.5px solid #e3e8ef; border-radius: 9px; padding: 9px 10px; display: flex; align-items: center; gap: 9px; }
+  .theme.on { border-color: #2b7de9; background: #f6faff; }
+  .theme .sw { width: 22px; height: 22px; border-radius: 6px; }
+  .theme span { font-size: 12.5px; color: #374151; }
+  .bgs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .bg { border: 1.5px solid #e3e8ef; border-radius: 8px; overflow: hidden; height: 66px; position: relative; }
+  .bg.on { border-color: #2b7de9; box-shadow: 0 0 0 3px #e8f1fe; }
+  .bg img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .bg .tick { position: absolute; right: 4px; bottom: 4px; background: #2b7de9; color: #fff; font-size: 10px; padding: 1px 6px; border-radius: 10px; }
+  .up { border: 1.5px dashed #c7d2e0; border-radius: 8px; height: 66px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #7c8798; }
+  .states { display: flex; gap: 10px; }
+  .state { flex: 1; border: 1px solid #eceff4; border-radius: 9px; padding: 10px 12px; display: flex; align-items: center; gap: 9px; }
+  .state i { width: 12px; height: 12px; border-radius: 3px; display: block; }
+  .state b { font-size: 12.5px; }
+  .state span { margin-left: auto; font-size: 11px; color: #94a3b8; }
+
+  .form { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .field label { display: block; font-size: 12.5px; color: #4b5563; margin-bottom: 6px; }
+  .field label i { font-style: normal; color: #e5484d; }
+  .field input { width: 100%; height: 38px; border: 1px solid #dfe5ee; border-radius: 8px; padding: 0 12px; font-size: 13.5px; color: #1f2937; font-family: inherit; background: #fff; }
+  .field input.on { border-color: #2b7de9; background: #fbfdff; }
+
+  .rows { border: 1px solid #eceff4; border-radius: 10px; overflow: hidden; }
+  .row { display: grid; grid-template-columns: 22px 32px 108px 1fr 22px; align-items: center; gap: 9px; padding: 7px 12px; border-bottom: 1px solid #eff2f6; }
+  .row:last-child { border-bottom: none; }
+  .row.head { background: #f7f9fc; font-size: 12px; color: #6b7280; padding: 7px 12px; }
+  .grip { color: #c2cad6; font-size: 12px; text-align: center; }
+  .chip { width: 26px; height: 26px; border-radius: 7px; background: #fdf6e3; color: #a8821f; display: flex; align-items: center; justify-content: center; font-size: 9.5px; font-weight: 700; }
+  .row input { height: 30px; border: 1px solid #e6ebf2; border-radius: 7px; padding: 0 10px; font-size: 12.5px; font-family: inherit; color: #1f2937; width: 100%; }
+  .row .del { color: #b9c2cf; font-size: 14px; text-align: center; }
+  .addrow { margin-top: 10px; height: 36px; border: 1.5px dashed #c7d2e0; border-radius: 9px; display: flex; align-items: center; justify-content: center; gap: 8px; color: #2b7de9; font-size: 13px; }
+
+  .ctl { margin-bottom: 16px; }
+  .ctl .top { display: flex; justify-content: space-between; font-size: 13px; color: #374151; margin-bottom: 9px; }
+  .ctl .top b { color: #2b7de9; font-weight: 600; font-size: 12.5px; }
+  .track { height: 5px; background: #e9eef6; border-radius: 10px; position: relative; }
+  .track i { position: absolute; left: 0; top: 0; height: 5px; background: #2b7de9; border-radius: 10px; }
+  .track s { position: absolute; top: -5px; width: 15px; height: 15px; background: #fff; border: 2px solid #2b7de9; border-radius: 50%; }
+  .elems { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .elem { border: 1.5px solid #e3e8ef; border-radius: 9px; padding: 10px 12px; font-size: 13px; color: #4b5563; display: flex; justify-content: space-between; }
+  .elem.on { border-color: #2b7de9; color: #2b7de9; background: #f6faff; font-weight: 600; }
+  .swatches { display: flex; gap: 8px; }
+  .swatches i { width: 26px; height: 26px; border-radius: 7px; display: block; border: 2px solid #fff; box-shadow: 0 0 0 1px #e3e8ef; }
+  .swatches i.on { box-shadow: 0 0 0 2px #2b7de9; }
+
+  .preview { background: #fff; border: 1px solid #e3e8ef; border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; }
+  .phead { height: 46px; border-bottom: 1px solid #eef1f5; display: flex; align-items: center; padding: 0 16px; gap: 10px; }
+  .phead b { font-size: 13.5px; }
+  .phead .zoom { margin-left: auto; font-size: 12px; color: #7c8798; background: #f4f6f9; border-radius: 6px; padding: 4px 9px; }
+  .stage { flex: 1; display: flex; align-items: center; justify-content: center; background: #f7f9fc; position: relative; }
+  .phone { width: 306px; height: 490px; border-radius: 12px; overflow: hidden; box-shadow: 0 14px 34px rgba(15,23,42,.22); position: relative; background: #0b1220; }
+  .phone img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .selbox { position: absolute; border: 1.5px dashed #2b7de9; border-radius: 3px; }
+  .selbox span { position: absolute; left: -1px; bottom: -20px; background: #2b7de9; color: #fff; font-size: 10px; padding: 2px 6px; border-radius: 3px; white-space: nowrap; }
+  .badge { position: absolute; left: 18px; top: 16px; background: #fff; border: 1px solid #e3e8ef; border-radius: 8px; padding: 6px 10px; font-size: 11.5px; color: #4b5563; }
+
+  .footbar { position: absolute; left: 0; right: 0; bottom: 0; height: 66px; background: #fff; border-top: 1px solid #e3e8ef; display: flex; align-items: center; padding: 0 28px; gap: 14px; }
+  .footbar .note { font-size: 12.5px; color: #7c8798; }
+  .footbar .note b { color: #2b7de9; font-weight: 600; }
+  .footbar .right { margin-left: auto; display: flex; gap: 10px; }
+
+  .checks { display: flex; flex-direction: column; gap: 10px; }
+  .check { border: 1.5px solid #e3e8ef; border-radius: 10px; padding: 11px 14px; display: flex; align-items: center; gap: 11px; }
+  .check.on { border-color: #2b7de9; background: #f7fbff; }
+  .box { width: 17px; height: 17px; border: 1.5px solid #c7d2e0; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #fff; }
+  .check.on .box { background: #2b7de9; border-color: #2b7de9; }
+  .check .name { font-size: 13.5px; font-weight: 600; }
+  .check .spec2 { font-size: 11.5px; color: #7c8798; margin-top: 3px; }
+  .check .tag { margin-left: auto; font-size: 11px; color: #2b7de9; background: #eaf2fe; padding: 3px 8px; border-radius: 20px; }
+  .pathline { display: flex; gap: 8px; }
+  .pathline input { flex: 1; height: 38px; border: 1px solid #dfe5ee; border-radius: 8px; padding: 0 12px; font-size: 12.5px; color: #4b5563; font-family: inherit; }
+  .results { display: flex; flex-direction: column; gap: 8px; }
+  .res { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: #374151; border: 1px solid #eef1f5; border-radius: 8px; padding: 9px 12px; }
+  .res .ok { color: #16a34a; font-weight: 700; }
+  .res .size { margin-left: auto; color: #7c8798; }
+  .tipbox { background: #f6faff; border: 1px solid #dceafc; border-radius: 10px; padding: 11px 14px; font-size: 12.5px; color: #3d5f8f; line-height: 1.75; }
+
+  .mask { position: absolute; inset: 0; background: rgba(15,23,42,.45); }
+  .modal { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 560px; background: #fff; border-radius: 16px; padding: 26px 28px 22px; box-shadow: 0 24px 60px rgba(15,23,42,.3); }
+  .modal h3 { font-size: 20px; font-weight: 700; }
+  .modal .sub { font-size: 13px; color: #6b7280; margin-top: 8px; line-height: 1.7; }
+  .gsteps { margin: 18px 0 6px; display: flex; flex-direction: column; gap: 12px; }
+  .gstep { display: flex; gap: 12px; }
+  .gstep .n { width: 24px; height: 24px; border-radius: 50%; background: #eaf2fe; color: #2b7de9; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none; }
+  .gstep b { font-size: 13.5px; display: block; }
+  .gstep p { font-size: 12.5px; color: #6b7280; margin-top: 3px; line-height: 1.6; }
+  .modal .acts { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+  .modal .acts .btn { flex: none; }
+
+  /* 架构重组页 */
+  .ia { padding: 30px 40px 0; }
+  .ia h1 { font-size: 22px; font-weight: 700; }
+  .ia .lead { font-size: 13.5px; color: #6b7280; margin-top: 8px; }
+  .map { margin-top: 22px; display: grid; grid-template-columns: 300px 1fr 380px; gap: 0; align-items: stretch; border: 1px solid #e3e8ef; border-radius: 12px; overflow: hidden; background: #fff; }
+  .map .col { padding: 16px 18px; }
+  .map .col.old { background: #fbfcfd; border-right: 1px solid #eef1f5; }
+  .map .col.new { border-left: 1px solid #eef1f5; }
+  .map .ct { font-size: 12px; color: #94a3b8; margin-bottom: 12px; letter-spacing: .5px; }
+  .chip-old { display: block; border: 1px solid #e3e8ef; border-radius: 8px; background: #fff; padding: 9px 12px; font-size: 13px; color: #4b5563; margin-bottom: 8px; }
+  .chip-old.gray { color: #9aa5b4; }
+  .chip-new { border: 1px solid #dceafc; background: #f6faff; border-radius: 9px; padding: 10px 13px; font-size: 13px; color: #2b5f9e; display: flex; align-items: center; gap: 9px; margin-bottom: 8px; }
+  .chip-new b { width: 20px; height: 20px; border-radius: 50%; background: #2b7de9; color: #fff; font-size: 11px; display: flex; align-items: center; justify-content: center; flex: none; }
+  .arrowcell { text-align: center; color: #b9c4d2; font-size: 16px; padding-top: 10px; }
+  .principles { margin-top: 20px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .pr { background: #fff; border: 1px solid #e3e8ef; border-radius: 12px; padding: 16px 18px; }
+  .pr b { font-size: 14px; display: block; }
+  .pr p { font-size: 12.5px; color: #6b7280; margin-top: 8px; line-height: 1.75; }
+
+  /* ===== 模块页（模板库 / 工具 / 日志 / 账号） ===== */
+  .nav { display: flex; gap: 4px; margin-left: 22px; }
+  .nav a { padding: 8px 14px; border-radius: 8px; font-size: 14px; color: #4b5563; text-decoration: none; }
+  .nav a.on { background: #eaf2fe; color: #2b7de9; font-weight: 600; }
+  .page { position: absolute; left: 0; right: 0; top: 56px; bottom: 0; padding: 20px 26px; }
+  .page-head h1 { font-size: 21px; font-weight: 700; }
+  .page-head p { font-size: 13px; color: #6b7280; margin-top: 6px; }
+  .toolbar { display: flex; gap: 10px; align-items: center; margin: 16px 0 12px; }
+  .sel { height: 36px; border: 1px solid #dfe5ee; border-radius: 8px; padding: 0 12px; font-size: 13px; color: #374151; background: #fff; display: flex; align-items: center; gap: 8px; }
+  .sel i { font-style: normal; color: #94a3b8; }
+  .tbl { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff; border: 1px solid #e3e8ef; border-radius: 10px; overflow: hidden; }
+  .tbl th { background: #f7f9fc; color: #6b7280; font-weight: 600; text-align: left; padding: 11px 13px; border-bottom: 1px solid #eef1f5; font-size: 12.5px; }
+  .tbl td { padding: 11px 13px; border-bottom: 1px solid #f2f5f9; color: #374151; }
+  .tbl tr:last-child td { border-bottom: none; }
+  .tag { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 20px; background: #eaf2fe; color: #2b7de9; }
+  .tag.gray { background: #f1f3f7; color: #6b7280; }
+  .tag.green { background: #e8f8ef; color: #16a34a; }
+  .tag.red { background: #fdecec; color: #e5484d; }
+  .two { display: grid; grid-template-columns: 360px 1fr; gap: 18px; margin-top: 16px; align-items: start; }
+  .side .item { border: 1px solid #e3e8ef; border-radius: 10px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; margin-bottom: 10px; background: #fff; }
+  .side .item.on { border-color: #2b7de9; background: #f7fbff; }
+  .side .ic { width: 38px; height: 38px; border-radius: 9px; background: #eaf2fe; color: #2b7de9; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none; }
+  .side .item b { font-size: 13.5px; display: block; }
+  .side .item span { font-size: 11.5px; color: #94a3b8; }
+  .icon-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .icon-cell { border: 1px solid #eceff4; border-radius: 9px; height: 74px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 11.5px; color: #4b5563; background: #fff; }
+  .icon-cell i { width: 26px; height: 26px; border-radius: 7px; background: #fdf6e3; color: #a8821f; font-size: 9px; font-weight: 700; display: flex; align-items: center; justify-content: center; font-style: normal; }
+  .tool-card { background: #fff; border: 1px solid #e3e8ef; border-radius: 12px; padding: 18px 20px; }
+  .tool-card h3 { font-size: 16px; }
+  .tool-card .desc { font-size: 12.5px; color: #6b7280; margin-top: 6px; line-height: 1.7; }
+  .kv { display: flex; justify-content: space-between; font-size: 12.5px; color: #4b5563; padding: 9px 0; border-bottom: 1px dashed #eef1f5; }
+  .kv b { color: #1f2937; font-weight: 600; }
+  .avatar { width: 32px; height: 32px; border-radius: 50%; background: #eaf2fe; color: #2b7de9; font-weight: 700; font-size: 12.5px; display: flex; align-items: center; justify-content: center; }
+  .matrix td.c { text-align: center; }
+  .ok { color: #16a34a; font-weight: 700; }
+  .no { color: #c7d2e0; }
+  .out-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-top: 14px; }
+  .out { background: #fff; border: 1px solid #e3e8ef; border-radius: 12px; overflow: hidden; }
+  .out .pic { height: 356px; background: #0b1220; display: flex; align-items: center; justify-content: center; padding: 10px; }
+  .out .pic img { max-width: 100%; max-height: 100%; border-radius: 4px; }
+  .out .meta { padding: 12px 14px; }
+  .out .meta b { font-size: 13.5px; }
+  .out .meta p { font-size: 11.5px; color: #7c8798; margin-top: 5px; }
+</style>
+</head>
+<body>
+
+<!-- 1 · 第 1 步 选择版式 -->
+<div class="screen" id="s1">
+  <div class="topbar">
+    <div class="logo">门</div>
+    <div class="brand">电子门牌模板制作系统<small>模板制作 · 网吧电竞</small></div>
+    <div class="scenes"><div class="pill on">网吧电竞</div><div class="pill">餐饮包厢</div><div class="pill">酒店客房</div><div class="pill">固定门牌</div></div>
+    <div class="right"><div class="btn">保存草稿</div><div class="btn btn-primary">生成素材</div></div>
+  </div>
+  <div class="stepbar">
+    <div class="step on"><div class="dot">1</div><div class="txt"><b>选择版式</b><i>决定信息位置</i></div></div>
+    <div class="line"></div>
+    <div class="step wait"><div class="dot">2</div><div class="txt"><b>配色与背景</b><i>定整体观感</i></div></div>
+    <div class="line"></div>
+    <div class="step wait"><div class="dot">3</div><div class="txt"><b>填写内容</b><i>房间名与配置</i></div></div>
+    <div class="line"></div>
+    <div class="step wait"><div class="dot">4</div><div class="txt"><b>微调排版</b><i>字号与位置</i></div></div>
+    <div class="line"></div>
+    <div class="step wait"><div class="dot">5</div><div class="txt"><b>生成素材</b><i>规格与导出</i></div></div>
+    <div class="hint">第 1 / 5 步 · 完成后自动进入下一步</div>
+  </div>
+  <div class="body">
+    <div class="card">
+      <h2>先选一个版式</h2>
+      <div class="sub">版式决定房间名、配置行和状态角标的位置。选错了不影响内容，随时可以回来换，已填的信息会保留。</div>
+      <div class="sec-title">当前场景可用版式 <em>网吧电竞 · 共 3 种</em></div>
+      <div class="layout-grid">
+        <div class="layout on">
+          <div class="thumb"><img src="../../output/poster.jpg" alt="" /><div class="flag">已选择</div></div>
+          <div class="cap"><b>整幅底图</b><p>整张背景图铺满，信息压在图上，适合信息屏全屏展示</p></div>
+        </div>
+        <div class="layout">
+          <div class="thumb"><img src="../../output/poster-gold.jpg" alt="" /></div>
+          <div class="cap"><b>图文卡片</b><p>深色卡片承载配置行，标题区留白，适合门侧竖屏</p></div>
+        </div>
+        <div class="layout">
+          <div class="thumb"><img src="../../web/assets/backgrounds/grid-cyan.jpg" alt="" /></div>
+          <div class="cap"><b>空白画布</b><p>从零排版，元素可自由拖动，适合有设计稿的门店</p></div>
+        </div>
+      </div>
+      <div class="sec-title">这一版式会产出 <em>规格由场景锁定，不可随意改</em></div>
+      <div class="specs">
+        <div class="spec"><b>门牌信息卡</b><span>800 × 1280 · JPG · 72 dpi</span></div>
+        <div class="spec"><b>状态角标</b><span>96 × 88 · PNG 透明底</span></div>
+        <div class="spec"><b>整屏海报</b><span>800 × 1280 · JPG</span></div>
+      </div>
+      <div class="tipbox fill">不确定选哪个？先选「整幅底图」，它覆盖的信息最全；做完第 3 步看预览再换版式，已填内容不会丢。</div>
+    </div>
+    <div class="preview">
+      <div class="phead"><b>实时预览</b><span class="zoom">缩放 45%</span></div>
+      <div class="stage">
+        <div class="badge">800 × 1280 · 竖屏 · 未填写内容</div>
+        <div class="phone"><img src="../../output/poster.jpg" alt="" /></div>
+      </div>
+    </div>
+  </div>
+  <div class="footbar">
+    <div class="note">第 1 步已完成，可以继续</div>
+    <div class="right"><div class="btn btn-lg btn-disabled">上一步</div><div class="btn btn-lg btn-primary">下一步：配色与背景</div></div>
+  </div>
+</div>
+
+<!-- 2 · 第 2 步 配色与背景 -->
+<div class="screen" id="s2">
+  <div class="topbar">
+    <div class="logo">门</div>
+    <div class="brand">电子门牌模板制作系统<small>模板制作 · 网吧电竞</small></div>
+    <div class="scenes"><div class="pill on">网吧电竞</div><div class="pill">餐饮包厢</div><div class="pill">酒店客房</div><div class="pill">固定门牌</div></div>
+    <div class="right"><div class="btn">保存草稿</div><div class="btn btn-primary">生成素材</div></div>
+  </div>
+  <div class="stepbar">
+    <div class="step done"><div class="dot">✓</div><div class="txt"><b>选择版式</b><i>整幅底图</i></div></div>
+    <div class="line pass"></div>
+    <div class="step on"><div class="dot">2</div><div class="txt"><b>配色与背景</b><i>定整体观感</i></div></div>
+    <div class="line"></div>
+    <div class="step wait"><div class="dot">3</div><div class="txt"><b>填写内容</b><i>房间名与配置</i></div></div>
+    <div class="line"></div>
+    <div class="step wait"><div class="dot">4</div><div class="txt"><b>微调排版</b><i>字号与位置</i></div></div>
+    <div class="line"></div>
+    <div class="step wait"><div class="dot">5</div><div class="txt"><b>生成素材</b><i>规格与导出</i></div></div>
+    <div class="hint">第 2 / 5 步</div>
+  </div>
+  <div class="body">
+    <div class="card">
+      <h2>定一个整体观感</h2>
+      <div class="sub">主题色同时作用于标题、图标底和状态角标；背景图决定画面气质。两者搭配好后，第 3 步填的内容会直接压在上面。</div>
+      <div class="sec-title">主题配色 <em>7 套内置，选一套即可</em></div>
+      <div class="themes">
+        <div class="theme"><i class="sw" style="background:linear-gradient(135deg,#2b7de9,#1a5fc4)"></i><span>科技蓝</span></div>
+        <div class="theme"><i class="sw" style="background:linear-gradient(135deg,#e5484d,#9f1239)"></i><span>赛博红</span></div>
+        <div class="theme"><i class="sw" style="background:linear-gradient(135deg,#8b5cf6,#5b21b6)"></i><span>电竞紫</span></div>
+        <div class="theme"><i class="sw" style="background:linear-gradient(135deg,#f59e0b,#b45309)"></i><span>活力橙</span></div>
+        <div class="theme"><i class="sw" style="background:linear-gradient(135deg,#10b981,#047857)"></i><span>翡翠绿</span></div>
+        <div class="theme"><i class="sw" style="background:linear-gradient(135deg,#334155,#0f172a)"></i><span>深空黑</span></div>
+        <div class="theme on"><i class="sw" style="background:linear-gradient(135deg,#d4af37,#8a6d1f)"></i><span>黑金</span></div>
+      </div>
+      <div class="sec-title">背景图 <em>随主题推荐，也可自己传</em></div>
+      <div class="bgs">
+        <div class="bg on"><img src="../../web/assets/backgrounds/grid-gold.jpg" alt="" /><div class="tick">选中</div></div>
+        <div class="bg"><img src="../../web/assets/backgrounds/neon-gold.jpg" alt="" /></div>
+        <div class="bg"><img src="../../web/assets/backgrounds/neon-cyan.jpg" alt="" /></div>
+        <div class="bg"><img src="../../web/assets/backgrounds/cyber-hall.jpg" alt="" /></div>
+        <div class="bg"><img src="../../web/assets/backgrounds/neon-frame.jpg" alt="" /></div>
+        <div class="bg"><img src="../../web/assets/backgrounds/cyan-trail.jpg" alt="" /></div>
+        <div class="up">＋ 上传背景图</div>
+      </div>
+      <div class="sec-title">状态角标配色 <em>跟随主题，可单独改</em></div>
+      <div class="states">
+        <div class="state"><i style="background:#22c55e"></i><b>上机（在线）</b><span>绿</span></div>
+        <div class="state"><i style="background:#94a3b8"></i><b>下机（离线）</b><span>灰</span></div>
+        <div class="state"><i style="background:#3b82f6"></i><b>预约</b><span>蓝</span></div>
+      </div>
+      <div class="sec-title" style="margin-top:auto">外观预设 <em>常用组合，一键套用</em></div>
+      <div class="specs" style="margin-top:0">
+        <div class="spec" style="border-color:#2b7de9;background:#f7fbff"><b>门店标准</b><span>黑金 · 暖金霓虹 · 角标跟随</span></div>
+        <div class="spec"><b>节日金</b><span>黑金 · 网格金 · 标题描边</span></div>
+        <div class="spec"><b>夜间蓝</b><span>科技蓝 · 霓虹青 · 角标高亮</span></div>
+      </div>
+      <div class="tipbox" style="margin-top:14px">同一场景建议固定一套主题与背景，门店内多块门牌才不会花；需要统一形象时，用第 5 步的「存为门店模板」一次下发。</div>
+    </div>
+    <div class="preview">
+      <div class="phead"><b>实时预览</b><span class="zoom">缩放 45%</span></div>
+      <div class="stage">
+        <div class="badge">主题 黑金 · 背景 暖金霓虹</div>
+        <div class="phone"><img src="../../output/poster-gold.jpg" alt="" /></div>
+      </div>
+    </div>
+  </div>
+  <div class="footbar">
+    <div class="note">已选主题 <b>黑金</b>、背景 <b>暖金霓虹</b></div>
+    <div class="right"><div class="btn btn-lg">上一步</div><div class="btn btn-lg btn-primary">下一步：填写内容</div></div>
+  </div>
+</div>
+
+<!-- 3 · 第 3 步 填写内容 -->
+<div class="screen" id="s3">
+  <div class="topbar">
+    <div class="logo">门</div>
+    <div class="brand">电子门牌模板制作系统<small>模板制作 · 网吧电竞</small></div>
+    <div class="scenes"><div class="pill on">网吧电竞</div><div class="pill">餐饮包厢</div><div class="pill">酒店客房</div><div class="pill">固定门牌</div></div>
+    <div class="right"><div class="btn">保存草稿</div><div class="btn btn-primary">生成素材</div></div>
+  </div>
+  <div class="stepbar">
+    <div class="step done"><div class="dot">✓</div><div class="txt"><b>选择版式</b><i>整幅底图</i></div></div>
+    <div class="line pass"></div>
+    <div class="step done"><div class="dot">✓</div><div class="txt"><b>配色与背景</b><i>黑金</i></div></div>
+    <div class="line pass"></div>
+    <div class="step on"><div class="dot">3</div><div class="txt"><b>填写内容</b><i>房间名与配置</i></div></div>
+    <div class="line"></div>
+    <div class="step wait"><div class="dot">4</div><div class="txt"><b>微调排版</b><i>字号与位置</i></div></div>
+    <div class="line"></div>
+    <div class="step wait"><div class="dot">5</div><div class="txt"><b>生成素材</b><i>规格与导出</i></div></div>
+    <div class="hint">第 3 / 5 步</div>
+  </div>
+  <div class="body">
+    <div class="card">
+      <h2>填上这间房的真实信息</h2>
+      <div class="sub">带 <i style="color:#e5484d;font-style:normal">*</i> 的是必填，其余空着就不显示。右边预览边填边变，不用点保存。</div>
+      <div class="sec-title">基础信息 <em>房间名必填，未填时「下一步」置灰</em></div>
+      <div class="form">
+        <div class="field"><label>房间 / 包厢名 <i>*</i></label><input class="on" value="银河竞技者" /></div>
+        <div class="field"><label>副标题</label><input value="专业配置 · 畅快竞技" /></div>
+        <div class="field"><label>编号</label><input value="A08" /></div>
+        <div class="field"><label>状态角标</label><input value="上机（在线）" /></div>
+      </div>
+      <div class="sec-title">配置行 <em>拖动左侧手柄排序，图标可换，超 6 行自动缩字</em></div>
+      <div class="rows">
+        <div class="row head"><span></span><span></span><span>图标</span><span>标签 / 值</span><span></span></div>
+        <div class="row"><span class="grip">⋮⋮</span><span class="chip">CPU</span><input value="CPU" /><input value="AMD 7800X" /><span class="del">✕</span></div>
+        <div class="row"><span class="grip">⋮⋮</span><span class="chip">GPU</span><input value="显卡" /><input value="RTX 5070" /><span class="del">✕</span></div>
+        <div class="row"><span class="grip">⋮⋮</span><span class="chip">RAM</span><input value="内存" /><input value="32GB DDR5" /><span class="del">✕</span></div>
+        <div class="row"><span class="grip">⋮⋮</span><span class="chip">屏</span><input value="显示器" /><input value="2K 400Hz" /><span class="del">✕</span></div>
+        <div class="row"><span class="grip">⋮⋮</span><span class="chip">键</span><input value="键盘" /><input value="机械键盘" /><span class="del">✕</span></div>
+        <div class="row"><span class="grip">⋮⋮</span><span class="chip">耳</span><input value="耳机" /><input value="游戏耳机" /><span class="del">✕</span></div>
+        <div class="row"><span class="grip">⋮⋮</span><span class="chip">鼠</span><input value="鼠标" /><input value="电竞鼠标" /><span class="del">✕</span></div>
+      </div>
+      <div class="addrow">＋ 添加一行配置</div>
+      <div class="tipbox fill">提示：标签与值都强制单行显示，内容过长时先缩短文字，或回到第 4 步把这一行的字号调小一档。</div>
+    </div>
+    <div class="preview">
+      <div class="phead"><b>实时预览</b><span class="zoom">缩放 45%</span></div>
+      <div class="stage">
+        <div class="badge">包厢名已填写 · 7 行配置</div>
+        <div class="phone"><img src="../../output/poster-gold.jpg" alt="" /></div>
+      </div>
+    </div>
+  </div>
+  <div class="footbar">
+    <div class="note">已填 <b>4</b> 项基础信息、<b>7</b> 行配置</div>
+    <div class="right"><div class="btn btn-lg">上一步</div><div class="btn btn-lg btn-primary">下一步：微调排版</div></div>
+  </div>
+</div>
+
+<!-- 4 · 第 4 步 微调排版 -->
+<div class="screen" id="s4">
+  <div class="topbar">
+    <div class="logo">门</div>
+    <div class="brand">电子门牌模板制作系统<small>模板制作 · 网吧电竞</small></div>
+    <div class="scenes"><div class="pill on">网吧电竞</div><div class="pill">餐饮包厢</div><div class="pill">酒店客房</div><div class="pill">固定门牌</div></div>
+    <div class="right"><div class="btn">保存草稿</div><div class="btn btn-primary">生成素材</div></div>
+  </div>
+  <div class="stepbar">
+    <div class="step done"><div class="dot">✓</div><div class="txt"><b>选择版式</b><i>整幅底图</i></div></div>
+    <div class="line pass"></div>
+    <div class="step done"><div class="dot">✓</div><div class="txt"><b>配色与背景</b><i>黑金</i></div></div>
+    <div class="line pass"></div>
+    <div class="step done"><div class="dot">✓</div><div class="txt"><b>填写内容</b><i>7 行配置</i></div></div>
+    <div class="line pass"></div>
+    <div class="step on"><div class="dot">4</div><div class="txt"><b>微调排版</b><i>字号与位置</i></div></div>
+    <div class="line"></div>
+    <div class="step wait"><div class="dot">5</div><div class="txt"><b>生成素材</b><i>规格与导出</i></div></div>
+    <div class="hint">第 4 / 5 步 · 可选，不改也能直接生成</div>
+  </div>
+  <div class="body">
+    <div class="card">
+      <h2>只调不顺眼的地方</h2>
+      <div class="sub">点预览里任意元素即可选中，或用下面的列表切换。这一整步都可以跳过，默认排版已按版式规则对齐。</div>
+      <div class="sec-title">选择要调的元素</div>
+      <div class="elems">
+        <div class="elem on"><span>标题</span><span>38 px</span></div>
+        <div class="elem"><span>副标题</span><span>16 px</span></div>
+        <div class="elem"><span>配置行</span><span>15 px</span></div>
+        <div class="elem"><span>状态角标</span><span>18 px</span></div>
+      </div>
+      <div class="sec-title">标题 · 字体与位置</div>
+      <div class="ctl"><div class="top"><span>字号</span><b>38 px</b></div><div class="track"><i style="width:62%"></i><s style="left:60%"></s></div></div>
+      <div class="ctl"><div class="top"><span>水平边距</span><b>44 px</b></div><div class="track"><i style="width:30%"></i><s style="left:28%"></s></div></div>
+      <div class="ctl"><div class="top"><span>垂直偏移</span><b>0 px</b></div><div class="track"><i style="width:50%"></i><s style="left:48%"></s></div></div>
+      <div class="ctl"><div class="top"><span>字间距</span><b>+2 px</b></div><div class="track"><i style="width:40%"></i><s style="left:38%"></s></div></div>
+      <div class="sec-title">文字颜色</div>
+      <div class="swatches">
+        <i class="on" style="background:#d4af37"></i><i style="background:#ffffff"></i>
+        <i style="background:#9cc3f5"></i><i style="background:#f472b6"></i>
+        <i style="background:#34d399"></i><i style="background:#e5e7eb"></i>
+      </div>
+      <div class="sec-title" style="margin-top:auto">显示选项</div>
+      <div class="states">
+        <div class="state"><i style="background:#2b7de9"></i><b>显示图标</b><span>开</span></div>
+        <div class="state"><i style="background:#2b7de9"></i><b>显示编号</b><span>开</span></div>
+        <div class="state"><i style="background:#c7d2e0"></i><b>标题加粗</b><span>关</span></div>
+      </div>
+      <div class="tipbox" style="margin-top:14px">拖动标题时预览显示对齐参考线，松手吸附到版式基准线；想恢复初始排布，点右上角「重置本步」。</div>
+    </div>
+    <div class="preview">
+      <div class="phead"><b>实时预览</b><span class="zoom">缩放 45%</span></div>
+      <div class="stage">
+        <div class="badge">已选中：标题 · 可直接在画布上拖动</div>
+        <div class="phone">
+          <img src="../../output/poster-gold.jpg" alt="" />
+          <div class="selbox" style="left:12px;top:31px;width:96px;height:28px"><span>标题</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="footbar">
+    <div class="note">当前元素 <b>标题</b> · 字号 38 px</div>
+    <div class="right"><div class="btn btn-lg">上一步</div><div class="btn btn-lg btn-primary">下一步：生成素材</div></div>
+  </div>
+</div>
+
+<!-- 5 · 第 5 步 生成素材 -->
+<div class="screen" id="s5">
+  <div class="topbar">
+    <div class="logo">门</div>
+    <div class="brand">电子门牌模板制作系统<small>模板制作 · 网吧电竞</small></div>
+    <div class="scenes"><div class="pill on">网吧电竞</div><div class="pill">餐饮包厢</div><div class="pill">酒店客房</div><div class="pill">固定门牌</div></div>
+    <div class="right"><div class="btn">保存草稿</div><div class="btn btn-primary">生成素材</div></div>
+  </div>
+  <div class="stepbar">
+    <div class="step done"><div class="dot">✓</div><div class="txt"><b>选择版式</b><i>整幅底图</i></div></div>
+    <div class="line pass"></div>
+    <div class="step done"><div class="dot">✓</div><div class="txt"><b>配色与背景</b><i>黑金</i></div></div>
+    <div class="line pass"></div>
+    <div class="step done"><div class="dot">✓</div><div class="txt"><b>填写内容</b><i>7 行配置</i></div></div>
+    <div class="line pass"></div>
+    <div class="step done"><div class="dot">✓</div><div class="txt"><b>微调排版</b><i>已调整</i></div></div>
+    <div class="line pass"></div>
+    <div class="step on"><div class="dot">5</div><div class="txt"><b>生成素材</b><i>规格与导出</i></div></div>
+    <div class="hint">第 5 / 5 步</div>
+  </div>
+  <div class="body">
+    <div class="card">
+      <h2>要哪些素材，直接勾</h2>
+      <div class="sub">规格由场景决定并已锁定；体积超出上限会自动压缩，不需要另外跑工具。</div>
+      <div class="sec-title">素材类型</div>
+      <div class="checks">
+        <div class="check on"><span class="box">✓</span><div><div class="name">门牌信息卡</div><div class="spec2">800 × 1280 · JPG · 72 dpi</div></div><span class="tag">信息屏主图</span></div>
+        <div class="check on"><span class="box">✓</span><div><div class="name">状态角标</div><div class="spec2">96 × 88 · PNG 透明底 · 72 dpi</div></div><span class="tag">叠加在门牌角</span></div>
+        <div class="check"><span class="box"></span><div><div class="name">整屏海报</div><div class="spec2">800 × 1280 · JPG · 72 dpi</div></div><span class="tag">大堂屏投放</span></div>
+      </div>
+      <div class="sec-title">输出位置</div>
+      <div class="pathline">
+        <input value="C:\Users\Public\Desktop\doorplate-output\银河竞技者" />
+        <div class="btn">选择目录</div>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:16px;align-items:center">
+        <div class="btn btn-primary btn-lg" style="flex:1;text-align:center">生成 2 张素材</div>
+        <div class="btn btn-lg">存为门店模板</div>
+      </div>
+      <div class="sec-title">生成结果</div>
+      <div class="results">
+        <div class="res"><span class="ok">✓</span>银河竞技者-800x1280.jpg<span class="size">186 KB</span></div>
+        <div class="res"><span class="ok">✓</span>银河竞技者-状态-上机.png<span class="size">3 KB</span></div>
+      </div>
+      <div class="tipbox fill">生成后可直接上传平台；同一门店的其他房间，用「存为门店模板」后只改名字与配置行，不用再走一遍前两步。</div>
+    </div>
+    <div class="preview">
+      <div class="phead"><b>成品预览</b><span class="zoom">缩放 45%</span></div>
+      <div class="stage">
+        <div class="badge">186 KB / 上限 2 MB · 规格校验通过</div>
+        <div class="phone"><img src="../../output/poster-gold.jpg" alt="" /></div>
+      </div>
+    </div>
+  </div>
+  <div class="footbar">
+    <div class="note">输出目录不存在时会自动创建</div>
+    <div class="right"><div class="btn btn-lg">上一步</div><div class="btn btn-lg btn-primary">生成素材</div></div>
+  </div>
+</div>
+
+<!-- 6 · 首次进入引导 -->
+<div class="screen" id="s6">
+  <div class="topbar">
+    <div class="logo">门</div>
+    <div class="brand">电子门牌模板制作系统<small>模板制作 · 网吧电竞</small></div>
+    <div class="scenes"><div class="pill on">网吧电竞</div><div class="pill">餐饮包厢</div><div class="pill">酒店客房</div><div class="pill">固定门牌</div></div>
+    <div class="right"><div class="btn">保存草稿</div><div class="btn btn-primary">生成素材</div></div>
+  </div>
+  <div class="stepbar">
+    <div class="step on"><div class="dot">1</div><div class="txt"><b>选择版式</b><i>决定信息位置</i></div></div>
+    <div class="line"></div>
+    <div class="step wait"><div class="dot">2</div><div class="txt"><b>配色与背景</b><i>定整体观感</i></div></div>
+    <div class="line"></div>
+    <div class="step wait"><div class="dot">3</div><div class="txt"><b>填写内容</b><i>房间名与配置</i></div></div>
+    <div class="line"></div>
+    <div class="step wait"><div class="dot">4</div><div class="txt"><b>微调排版</b><i>字号与位置</i></div></div>
+    <div class="line"></div>
+    <div class="step wait"><div class="dot">5</div><div class="txt"><b>生成素材</b><i>规格与导出</i></div></div>
+    <div class="hint">第 1 / 5 步</div>
+  </div>
+  <div class="body" style="opacity:.5">
+    <div class="card">
+      <h2>先选一个版式</h2>
+      <div class="sub">版式决定房间名、配置行和状态角标的位置。</div>
+      <div class="layout-grid" style="margin-top:16px">
+        <div class="layout on"><div class="thumb"><img src="../../output/poster.jpg" alt="" /></div><div class="cap"><b>整幅底图</b><p>信息压在整张图上</p></div></div>
+        <div class="layout"><div class="thumb"><img src="../../output/poster-gold.jpg" alt="" /></div><div class="cap"><b>图文卡片</b><p>卡片承载配置行</p></div></div>
+        <div class="layout"><div class="thumb"><img src="../../web/assets/backgrounds/grid-cyan.jpg" alt="" /></div><div class="cap"><b>空白画布</b><p>自由排版</p></div></div>
+      </div>
+    </div>
+    <div class="preview"><div class="phead"><b>实时预览</b><span class="zoom">缩放 45%</span></div><div class="stage"><div class="phone"><img src="../../output/poster.jpg" alt="" /></div></div></div>
+  </div>
+  <div class="mask"></div>
+  <div class="modal">
+    <h3>五步做好一张门牌</h3>
+    <div class="sub">不用先学一遍软件。按顺序往下点，每一步只做一件事，随时可以回到上一步改。</div>
+    <div class="gsteps">
+      <div class="gstep"><div class="n">1</div><div><b>先定长相</b><p>版式、配色、背景放在前两步，2 分钟就能试几套。</p></div></div>
+      <div class="gstep"><div class="n">2</div><div><b>再填内容</b><p>房间名必填，配置行按需增减，右边边填边看。</p></div></div>
+      <div class="gstep"><div class="n">3</div><div><b>最后生成</b><p>尺寸与体积按平台锁死，生成即可直接上传。</p></div></div>
+    </div>
+    <div class="acts">
+      <div class="btn">跳过引导</div>
+      <div class="btn btn-primary">用示例数据试一遍</div>
+    </div>
+  </div>
+</div>
+
+<!-- 7 · 信息架构重组 -->
+<div class="screen" id="s7" style="height:720px;background:#f7f9fc">
+  <div class="ia">
+    <h1>信息架构重组：七个平级标签 → 五步顺序引导</h1>
+    <div class="lead">功能一个没删。原来并列的七个入口，按「选、配、填、调、出」的制作顺序重新编组，并把同类项合并。</div>
+
+    <div class="map">
+      <div class="col old">
+        <div class="ct">调整前 · 七个平级标签</div>
+        <span class="chip-old">布局模板</span>
+        <span class="chip-old">风格与配色</span>
+        <span class="chip-old">背景设置</span>
+        <span class="chip-old">排版调整</span>
+        <span class="chip-old">基础信息</span>
+        <span class="chip-old">配置行管理</span>
+        <span class="chip-old">输出设置</span>
+        <span class="chip-old gray">尺寸调整 / 去水印 / 视频（工具页）</span>
+      </div>
+
+      <div class="col">
+        <div class="ct">调整后 · 五个步骤</div>
+        <div class="chip-new"><b>1</b>选择版式<span style="margin-left:auto;color:#94a3b8;font-size:11.5px">原「布局模板」</span></div>
+        <div class="chip-new"><b>2</b>配色与背景<span style="margin-left:auto;color:#94a3b8;font-size:11.5px">原「风格与配色」＋「背景设置」合并</span></div>
+        <div class="chip-new"><b>3</b>填写内容<span style="margin-left:auto;color:#94a3b8;font-size:11.5px">原「基础信息」＋「配置行管理」合并</span></div>
+        <div class="chip-new"><b>4</b>微调排版<span style="margin-left:auto;color:#94a3b8;font-size:11.5px">原「排版调整」</span></div>
+        <div class="chip-new"><b>5</b>生成素材<span style="margin-left:auto;color:#94a3b8;font-size:11.5px">原「输出设置」</span></div>
+        <div style="margin-top:10px;font-size:12.5px;color:#6b7280;line-height:1.7">
+          工具页的三项素材工具不进入制作流程，仍从左侧固定入口进入；它们处理的是已有文件，与「做一张门牌」无关。
+        </div>
+      </div>
+
+      <div class="col new">
+        <div class="ct">为什么这样合并</div>
+        <div style="font-size:12.5px;color:#4b5563;line-height:1.9">
+          配色与背景都属于「外观」，分开会让用户在两个标签间来回切；<br />
+          基础信息与配置行都是「这间房的内容」，分开填会出现半成品；<br />
+          排版调整是可选动作，放在内容之后、出图之前最符合直觉；<br />
+          输出规格由场景锁定，从「填一堆参数」变成「勾选要什么」。
+        </div>
+      </div>
+    </div>
+
+    <div class="principles">
+      <div class="pr"><b>一次只问一件事</b><p>每一屏只展示当前步骤的设置，其余收起。首屏不再同时出现七个入口，新用户不用先想「该点哪个」。</p></div>
+      <div class="pr"><b>预览常驻，不切换</b><p>右侧预览在五步中位置不变，任何改动即时反映，用户始终知道自己在改哪张图的哪个位置。</p></div>
+      <div class="pr"><b>进度可见，可回改</b><p>已完成的步骤打勾、可回点重进；未到的步骤置灰。中途关掉再打开，按步骤恢复上次位置。</p></div>
+    </div>
+  </div>
+</div>
+
+
+<!-- 8 · 场景模板库 -->
+<div class="screen" id="s8" style="height:600px">
+  <div class="topbar">
+    <div class="logo">门</div>
+    <div class="brand">电子门牌模板制作系统<small>电子门牌模板制作系统</small></div>
+    <div class="nav">
+      <a>模板制作</a><a class="on">模板库</a><a>素材工具</a><a>操作日志</a><a>账号管理</a>
+    </div>
+    <div class="right"><div class="sel" style="height:34px">管理员 · zsksd <i>▾</i></div></div>
+  </div>
+  <div class="page">
+    <div class="page-head">
+      <h1>场景模板库</h1>
+      <p>按场景沉淀可复用模板：版式、主题、背景与状态语义一起保存，选中即进入制作，内容重新填写。</p>
+    </div>
+    <div class="two">
+      <div class="side">
+        <div class="item on"><div class="ic">网</div><div><b>网吧 / 电竞酒店</b><span>12 个模板 · 默认黑金</span></div></div>
+        <div class="item"><div class="ic">餐</div><div><b>餐饮包厢</b><span>8 个模板 · 默认翡翠绿</span></div></div>
+        <div class="item"><div class="ic">酒</div><div><b>酒店客房</b><span>6 个模板 · 默认深空黑</span></div></div>
+        <div class="item"><div class="ic">固</div><div><b>固定门牌</b><span>5 个模板 · 默认极简白</span></div></div>
+        <div class="tipbox" style="margin-top:6px">切换场景只改变列表范围，不会改动已选模板；模板可导出为 JSON 下发到同品牌其他门店。</div>
+      </div>
+      <div>
+        <div class="toolbar">
+          <div class="sel">全部版式 <i>▾</i></div>
+          <div class="sel">全部主题 <i>▾</i></div>
+          <div class="sel" style="flex:1; color:#94a3b8">搜索模板名或编号</div>
+          <div class="btn">导入模板</div>
+          <div class="btn btn-primary">新建模板</div>
+        </div>
+        <table class="tbl">
+          <tr><th>模板名称</th><th>版式</th><th>尺寸</th><th>主题</th><th>配置行</th><th>更新时间</th><th>操作</th></tr>
+          <tr><td>银河竞技者 · 黑金</td><td>整幅底图</td><td>800×1280</td><td>黑金</td><td>7 行</td><td>2026-12-08 18:20</td><td><span class="tag">使用</span> <span class="tag gray">复制</span></td></tr>
+          <tr><td>星舰机房 · 深空</td><td>整幅底图</td><td>800×1280</td><td>深空黑</td><td>6 行</td><td>2026-12-07 11:42</td><td><span class="tag">使用</span> <span class="tag gray">复制</span></td></tr>
+          <tr><td>单人包间 · 科技蓝</td><td>卡片分区</td><td>800×1280</td><td>科技蓝</td><td>5 行</td><td>2026-12-06 20:05</td><td><span class="tag">使用</span> <span class="tag gray">复制</span></td></tr>
+          <tr><td>五连座 · 赛博红</td><td>顶图卡片</td><td>800×1280</td><td>赛博红</td><td>4 行</td><td>2026-12-05 09:18</td><td><span class="tag">使用</span> <span class="tag gray">复制</span></td></tr>
+          <tr><td>大厅机位 · 状态角标</td><td>角标</td><td>96×88</td><td>电竞紫</td><td>—</td><td>2026-12-04 16:31</td><td><span class="tag">使用</span> <span class="tag gray">复制</span></td></tr>
+          <tr><td>赛事包间 · 赤焰</td><td>整幅底图</td><td>800×1280</td><td>活力橙</td><td>8 行</td><td>2026-12-03 14:07</td><td><span class="tag">使用</span> <span class="tag gray">复制</span></td></tr>
+        </table>
+        <div class="tipbox" style="margin-top:12px">模板与场景预设共用一套 JSON Schema，新增场景不需要改动渲染引擎；停用模板不影响已经生成的历史素材。</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 9 · 主题与图标库 -->
+<div class="screen" id="s9" style="height:665px">
+  <div class="topbar">
+    <div class="logo">门</div>
+    <div class="brand">电子门牌模板制作系统<small>电子门牌模板制作系统</small></div>
+    <div class="nav">
+      <a class="on">模板制作</a><a>模板库</a><a>素材工具</a><a>操作日志</a><a>账号管理</a>
+    </div>
+    <div class="right"><div class="sel" style="height:34px">管理员 · zsksd <i>▾</i></div></div>
+  </div>
+  <div class="page">
+    <div class="page-head">
+      <h1>主题、海报风格与图标库</h1>
+      <p>主题决定主色与状态默认色；图标库提供硬件与业务状态图标，也支持上传自有图标。</p>
+    </div>
+    <div class="two" style="grid-template-columns: 1fr 560px">
+      <div>
+        <div class="card" style="padding:18px 20px">
+          <div class="sec-title" style="margin-top:0">7 套主题 <em>主色 / 强调色 / 背景色 / 边框色 / 状态默认色</em></div>
+          <div class="themes">
+            <div class="theme"><span class="sw" style="background:linear-gradient(135deg,#2b7de9,#123a6b)"></span><span>科技蓝</span></div>
+            <div class="theme"><span class="sw" style="background:linear-gradient(135deg,#e5484d,#7a1f2b)"></span><span>赛博红</span></div>
+            <div class="theme"><span class="sw" style="background:linear-gradient(135deg,#8b5cf6,#3b1d63)"></span><span>电竞紫</span></div>
+            <div class="theme"><span class="sw" style="background:linear-gradient(135deg,#f97316,#7c3a06)"></span><span>活力橙</span></div>
+            <div class="theme"><span class="sw" style="background:linear-gradient(135deg,#10b981,#064e3b)"></span><span>翡翠绿</span></div>
+            <div class="theme"><span class="sw" style="background:linear-gradient(135deg,#1f2937,#020617)"></span><span>深空黑</span></div>
+            <div class="theme on"><span class="sw" style="background:linear-gradient(135deg,#d4af37,#3f2d0a)"></span><span>黑金</span></div>
+            <div class="theme" style="border-style:dashed"><span class="sw" style="background:#f1f3f7"></span><span>自定义</span></div>
+          </div>
+          <div class="sec-title">6 种整屏海报风格</div>
+          <div class="bgs" style="grid-template-columns:repeat(6,1fr)">
+            <div class="bg"><img src="../../output/poster.jpg" alt="" /><span class="tick">网格科技</span></div>
+            <div class="bg"><img src="../../web/assets/backgrounds/neon-pink.jpg" alt="" /><span class="tick">霓虹赛博</span></div>
+            <div class="bg on"><img src="../../output/poster-gold.jpg" alt="" /><span class="tick">黑金奢华</span></div>
+            <div class="bg"><img src="../../web/assets/backgrounds/grid-cyan.jpg" alt="" /><span class="tick">极简亮白</span></div>
+            <div class="bg"><img src="../../output/poster-ember.jpg" alt="" /><span class="tick">赤焰电竞</span></div>
+            <div class="bg"><img src="../../web/assets/backgrounds/cyber-hall.jpg" alt="" /><span class="tick">深空星空</span></div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="card" style="padding:18px 20px">
+          <div class="sec-title" style="margin-top:0">硬件图标 <em>8 种，随主题着色</em></div>
+          <div class="icon-grid">
+            <div class="icon-cell"><i>CPU</i>处理器</div>
+            <div class="icon-cell"><i>GPU</i>显卡</div>
+            <div class="icon-cell"><i>RAM</i>内存</div>
+            <div class="icon-cell"><i>屏</i>显示器</div>
+            <div class="icon-cell"><i>键</i>键盘</div>
+            <div class="icon-cell"><i>耳</i>耳机</div>
+            <div class="icon-cell"><i>鼠</i>鼠标</div>
+            <div class="icon-cell"><i>盘</i>硬盘</div>
+          </div>
+          <div class="sec-title">业务状态图标 <em>可与状态语义绑定</em></div>
+          <div class="icon-grid">
+            <div class="icon-cell"><i>上</i>上机</div>
+            <div class="icon-cell"><i>下</i>下机</div>
+            <div class="icon-cell"><i>约</i>预约</div>
+            <div class="icon-cell"><i>停</i>停用</div>
+          </div>
+          <div class="up" style="margin-top:12px">＋ 上传自定义图标（jpg / png / webp，自动裁剪为 64×64）</div>
+          <div class="tipbox" style="margin-top:12px">自定义图标按当前主题圆角填充；清除后自动回到内置图标，不影响已保存的模板。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 10 · 素材工具 -->
+<div class="screen" id="s10" style="height:730px">
+  <div class="topbar">
+    <div class="logo">门</div>
+    <div class="brand">电子门牌模板制作系统<small>电子门牌模板制作系统</small></div>
+    <div class="nav">
+      <a>模板制作</a><a>模板库</a><a class="on">素材工具</a><a>操作日志</a><a>账号管理</a>
+    </div>
+    <div class="right"><div class="sel" style="height:34px">管理员 · zsksd <i>▾</i></div></div>
+  </div>
+  <div class="page">
+    <div class="page-head">
+      <h1>素材工具</h1>
+      <p>处理已有素材的三个工具：尺寸调整、去水印、视频格式转换。三者共用「选文件 → 设参数 → 处理」的同一套布局。</p>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:18px">
+      <div class="tool-card">
+        <h3>图片尺寸调整</h3>
+        <div class="desc">把不合规的图统一成平台标准尺寸，避免上传失败。</div>
+        <div style="margin-top:14px">
+          <div class="kv">源文件 <b>3 张已选择</b></div>
+          <div class="kv">目标尺寸 <b>800 × 1280</b></div>
+          <div class="kv">缩放方式 <b>填充裁切</b></div>
+          <div class="kv">输出目录 <b>…/output/resize</b></div>
+        </div>
+        <div class="btn btn-primary btn-lg" style="margin-top:16px;text-align:center">开始处理</div>
+      </div>
+      <div class="tool-card">
+        <h3>图片去水印</h3>
+        <div class="desc">框选水印区域后本地算法修复，保持原尺寸与格式。</div>
+        <div style="margin-top:14px">
+          <div class="kv">源文件 <b>1 张已选择</b></div>
+          <div class="kv">选区 <b>右下角 240 × 90</b></div>
+          <div class="kv">修复方式 <b>内容识别</b></div>
+          <div class="kv">输出 <b>原格式 · 原尺寸</b></div>
+        </div>
+        <div class="btn btn-primary btn-lg" style="margin-top:16px;text-align:center">开始处理</div>
+      </div>
+      <div class="tool-card">
+        <h3>视频格式转换</h3>
+        <div class="desc">输出 H.264 / MP4，码率自适应，单文件控制在 10MB 以内。</div>
+        <div style="margin-top:14px">
+          <div class="kv">源文件 <b>test-video.mov</b></div>
+          <div class="kv">编码 <b>H.264</b></div>
+          <div class="kv">封装 <b>MP4</b></div>
+          <div class="kv">码率 <b>自动（≤ 10MB）</b></div>
+        </div>
+        <div class="btn btn-primary btn-lg" style="margin-top:16px;text-align:center">开始转换</div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:18px;padding:16px 20px">
+      <div class="sec-title" style="margin-top:0">处理记录 <em>仅本机留存</em></div>
+      <table class="tbl">
+        <tr><th>时间</th><th>工具</th><th>文件</th><th>结果</th><th>体积</th></tr>
+        <tr><td>18:42:10</td><td>图片尺寸调整</td><td>IMG_2041.jpg</td><td><span class="tag green">完成</span></td><td>0.82 MB → 0.61 MB</td></tr>
+        <tr><td>18:39:57</td><td>视频格式转换</td><td>test-video.mov</td><td><span class="tag green">完成</span></td><td>114 MB → 9.6 MB</td></tr>
+        <tr><td>18:35:02</td><td>图片去水印</td><td>menu-board.png</td><td><span class="tag green">完成</span></td><td>1.14 MB → 1.14 MB</td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- 11 · 操作日志 -->
+<div class="screen" id="s11" style="height:650px">
+  <div class="topbar">
+    <div class="logo">门</div>
+    <div class="brand">电子门牌模板制作系统<small>电子门牌模板制作系统</small></div>
+    <div class="nav">
+      <a>模板制作</a><a>模板库</a><a>素材工具</a><a class="on">操作日志</a><a>账号管理</a>
+    </div>
+    <div class="right"><div class="sel" style="height:34px">管理员 · zsksd <i>▾</i></div></div>
+  </div>
+  <div class="page">
+    <div class="page-head">
+      <h1>操作日志</h1>
+      <p>记录谁在什么时间、对哪个对象做了什么。日志仅本机留存、不可编辑，用于交付留档与问题回溯。</p>
+    </div>
+    <div class="toolbar">
+      <div class="sel">今日 <i>▾</i></div>
+      <div class="sel">全部操作员 <i>▾</i></div>
+      <div class="sel">全部模块 <i>▾</i></div>
+      <div class="sel" style="flex:1;color:#94a3b8">搜索对象或关键词</div>
+      <div class="btn">导出 CSV</div>
+    </div>
+    <table class="tbl">
+      <tr><th>时间</th><th>操作员</th><th>模块</th><th>动作</th><th>对象</th><th>结果</th><th>备注</th></tr>
+      <tr><td>2026-12-09 18:42</td><td>zsksd</td><td>素材工具</td><td>图片尺寸调整</td><td>IMG_2041.jpg</td><td><span class="tag green">成功</span></td><td>800×1280 · 0.61 MB</td></tr>
+      <tr><td>2026-12-09 18:26</td><td>ds-01</td><td>模板制作</td><td>生成素材</td><td>银河竞技者（A08）</td><td><span class="tag green">成功</span></td><td>门牌卡 + 角标，2 个文件</td></tr>
+      <tr><td>2026-12-09 18:04</td><td>ds-01</td><td>模板制作</td><td>保存模板</td><td>银河竞技者 · 黑金</td><td><span class="tag green">成功</span></td><td>覆盖更新</td></tr>
+      <tr><td>2026-12-09 17:51</td><td>zsksd</td><td>账号管理</td><td>新增账号</td><td>ds-01（设计员）</td><td><span class="tag green">成功</span></td><td>初始密码需首次登录修改</td></tr>
+      <tr><td>2026-12-09 17:33</td><td>zsksd</td><td>账号管理</td><td>修改权限</td><td>view-01</td><td><span class="tag green">成功</span></td><td>设计员 → 查看者</td></tr>
+      <tr><td>2026-12-09 16:58</td><td>ds-01</td><td>模板制作</td><td>删除模板</td><td>旧版大厅机位</td><td><span class="tag red">失败</span></td><td>模板正在被引用</td></tr>
+      <tr><td>2026-12-09 16:40</td><td>zsksd</td><td>系统设置</td><td>关闭引导</td><td>首次使用引导</td><td><span class="tag green">成功</span></td><td>—</td></tr>
+      <tr><td>2026-12-09 16:22</td><td>view-01</td><td>模板制作</td><td>预览</td><td>星舰机房（B12）</td><td><span class="tag green">成功</span></td><td>只读</td></tr>
+    </table>
+    <div class="tipbox" style="margin-top:12px">共 1,284 条 · 默认保留最近 90 天（约 2 万条），超出后按时间滚动清理；导出 CSV 仅包含当前筛选结果。</div>
+  </div>
+</div>
+
+<!-- 12 · 账号管理 -->
+<div class="screen" id="s12" style="height:620px">
+  <div class="topbar">
+    <div class="logo">门</div>
+    <div class="brand">电子门牌模板制作系统<small>电子门牌模板制作系统</small></div>
+    <div class="nav">
+      <a>模板制作</a><a>模板库</a><a>素材工具</a><a>操作日志</a><a class="on">账号管理</a>
+    </div>
+    <div class="right"><div class="sel" style="height:34px">管理员 · zsksd <i>▾</i></div></div>
+  </div>
+  <div class="page">
+    <div class="page-head">
+      <h1>账号管理</h1>
+      <p>本机多账号：管理员创建账号并分配角色，角色决定可用模块与操作范围，不需要联网。</p>
+    </div>
+    <div class="two" style="grid-template-columns: 520px 1fr">
+      <div>
+        <div class="toolbar" style="margin-top:0">
+          <div class="sel" style="flex:1;color:#94a3b8">搜索姓名或账号</div>
+          <div class="btn btn-primary">新增账号</div>
+        </div>
+        <table class="tbl">
+          <tr><th>账号</th><th>姓名</th><th>角色</th><th>状态</th><th>最近登录</th></tr>
+          <tr>
+            <td><div style="display:flex;align-items:center;gap:8px"><span class="avatar">Z</span>zsksd</div></td>
+            <td>门店管理员</td><td><span class="tag">管理员</span></td><td><span class="tag green">启用</span></td><td>18:42</td>
+          </tr>
+          <tr>
+            <td><div style="display:flex;align-items:center;gap:8px"><span class="avatar">D</span>ds-01</div></td>
+            <td>设计师 01</td><td><span class="tag">设计员</span></td><td><span class="tag green">启用</span></td><td>18:26</td>
+          </tr>
+          <tr>
+            <td><div style="display:flex;align-items:center;gap:8px"><span class="avatar">V</span>view-01</div></td>
+            <td>前台查看</td><td><span class="tag gray">查看者</span></td><td><span class="tag green">启用</span></td><td>16:22</td>
+          </tr>
+          <tr>
+            <td><div style="display:flex;align-items:center;gap:8px"><span class="avatar">D</span>ds-02</div></td>
+            <td>设计师 02</td><td><span class="tag">设计员</span></td><td><span class="tag gray">停用</span></td><td>12-06 10:15</td>
+          </tr>
+        </table>
+        <div class="tipbox" style="margin-top:12px">密码以加盐哈希存储，连续 5 次输错锁定 10 分钟；停用账号保留其历史日志，不可再登录。</div>
+      </div>
+      <div>
+        <div class="card" style="padding:18px 20px">
+          <div class="sec-title" style="margin-top:0">角色权限 <em>勾选即生效，更改会写入操作日志</em></div>
+          <table class="tbl matrix">
+            <tr><th>功能</th><th class="c" style="text-align:center">管理员</th><th class="c" style="text-align:center">设计员</th><th class="c" style="text-align:center">查看者</th></tr>
+            <tr><td>模板制作（五步引导）</td><td class="c ok">✓</td><td class="c ok">✓</td><td class="c no">—</td></tr>
+            <tr><td>生成素材与导出</td><td class="c ok">✓</td><td class="c ok">✓</td><td class="c no">—</td></tr>
+            <tr><td>模板库增删改</td><td class="c ok">✓</td><td class="c ok">✓</td><td class="c no">—</td></tr>
+            <tr><td>素材工具（尺寸/去水印/转码）</td><td class="c ok">✓</td><td class="c ok">✓</td><td class="c no">—</td></tr>
+            <tr><td>只读预览</td><td class="c ok">✓</td><td class="c ok">✓</td><td class="c ok">✓</td></tr>
+            <tr><td>账号与权限管理</td><td class="c ok">✓</td><td class="c no">—</td><td class="c no">—</td></tr>
+            <tr><td>操作日志查看与导出</td><td class="c ok">✓</td><td class="c no">—</td><td class="c no">—</td></tr>
+          </table>
+          <div class="tipbox" style="margin-top:12px">角色为内置三档，不支持自定义组合，避免权限粒度失效导致误操作。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 13 · 素材成品示例 -->
+<div class="screen" id="s13" style="height:560px">
+  <div class="page" style="top:0;padding:26px 26px 20px">
+    <div class="page-head">
+      <h1>素材成品示例</h1>
+      <p>同一套配置一次生成四类素材，尺寸、格式与 DPI 由场景锁定。</p>
+    </div>
+    <div class="out-grid">
+      <div class="out">
+        <div class="pic"><img src="../../output/poster-gold.jpg" alt="" /></div>
+        <div class="meta"><b>门牌信息卡</b><p>800 × 1280 · JPG · 72 DPI · 全量信息</p></div>
+      </div>
+      <div class="out">
+        <div class="pic"><img src="../../output/seat-online.png" alt="" /></div>
+        <div class="meta"><b>状态角标</b><p>96 × 88 · PNG 透明底 · 按状态取色</p></div>
+      </div>
+      <div class="out">
+        <div class="pic"><img src="../../web/assets/backgrounds/grid-gold.jpg" alt="" /></div>
+        <div class="meta"><b>背景底图</b><p>800 × 1280 · JPG · 标签位留空</p></div>
+      </div>
+      <div class="out">
+        <div class="pic"><img src="../../output/poster-ember.jpg" alt="" /></div>
+        <div class="meta"><b>整屏海报</b><p>800 × 1280 · JPG · 成品海报</p></div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
