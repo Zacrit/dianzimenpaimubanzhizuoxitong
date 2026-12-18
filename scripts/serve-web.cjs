@@ -6,6 +6,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const crypto = require('node:crypto')
 const dpApi = require('./dp-api.cjs')
+const dpTools = require('./dp-tools-api.cjs')
 
 const root = path.resolve(__dirname, '..', 'web')
 const port = Number(process.env.PORT) || 8088
@@ -381,6 +382,11 @@ async function handleApi(req, res) {
 }
 
 const server = http.createServer((req, res) => {
+  // 素材工具 API（/api/tools/*）要在 /api/* 之前匹配
+  if (req.url && (req.url === '/api/tools' || req.url.startsWith('/api/tools/') || req.url.startsWith('/api/tools?'))) {
+    dpTools.handle(req, res)
+    return
+  }
   if (req.url && (req.url.startsWith('/api/') || req.url.startsWith('/api?'))) {
     dpApi.handle(req, res)
     return
