@@ -1,11 +1,11 @@
 // 基于 Fabric.js 的门牌渲染与预览编辑器：布局渲染（模块级，可复用）+ 画布内编辑/拖拽 + 原始尺寸导出 + 布局缩略图
-import { CARD_WIDTH, CARD_HEIGHT, LANDSCAPE_WIDTH, LANDSCAPE_HEIGHT, canvasSizeOf, BLANK_LAYOUTS, isLandscapeLayout, bgFor, sceneOfLayout } from './el.js?v=20261127h'
+import { CARD_WIDTH, CARD_HEIGHT, LANDSCAPE_WIDTH, LANDSCAPE_HEIGHT, canvasSizeOf, BLANK_LAYOUTS, isLandscapeLayout, bgFor, sceneOfLayout } from './el.js?v=20261220a'
 import { resolveTheme } from './themes.js?v=20261127h'
 import { hardwareIconSvg } from './hardware-icons.js?v=20261127h'
 import { resolveTypography, pickColor } from './typography.js?v=20261127h'
 import { FONT_OPTIONS } from './fonts.js?v=20261127h'
-import { findBackgroundByFile } from './backgrounds.js?v=20261127h'
-import { bgBackgroundOf, bgPageOf } from './poster-layouts.js?v=20261127h'
+import { findBackgroundByFile } from './backgrounds.js?v=20261220a'
+import { bgBackgroundOf, bgPageOf } from './poster-layouts.js?v=20261220a'
 import { ornamentSvg } from './ornaments.js?v=20261127h'
 import { hexA, hexLum } from './utils.js?v=20261127h'
 

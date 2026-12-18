@@ -318,7 +318,7 @@ export function setupVideoTool() {
     if (!outInfo) return
     const { w, h } = targetSize()
     if (!srcW) {
-      outInfo.textContent = '-'
+      outInfo.textContent = '选择视频后显示'
       return
     }
     if (!w || !h) {

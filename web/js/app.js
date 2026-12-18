@@ -1,20 +1,20 @@
 import { FONT_OPTIONS } from './fonts.js?v=20261127h'
-import { LAYOUT_OPTIONS, layoutsFor } from './render-tree.js?v=20261127h'
+import { LAYOUT_OPTIONS, layoutsFor } from './render-tree.js?v=20261220a'
 import { THEMES, resolveTheme } from './themes.js?v=20261127h'
 import { HARDWARE_ICONS, hardwareIconSvg } from './hardware-icons.js?v=20261127h'
 import { openIconLibrary } from './icon-library.js?v=20261127h'
-import { DEFAULT_CONFIG, SCENES, MODES, STATUS_SEMANTICS, defaultOffsets } from './state.js?v=20261127h'
+import { DEFAULT_CONFIG, SCENES, MODES, STATUS_SEMANTICS, defaultOffsets } from './state.js?v=20261220a'
 import { createFabricEditor, renderLayoutThumb, texturePreviewDataUrl } from './fabric-editor.js?v=20261218a'
-import { getBackgrounds, getBackgroundsFor, findBackgroundByFile, addCustomBackground, removeBackground, processBackgroundImage } from './backgrounds.js?v=20261127h'
-import { setupImageTool } from './image-tool.js?v=20261215'
+import { getBackgrounds, getBackgroundsFor, findBackgroundByFile, addCustomBackground, removeBackground, processBackgroundImage } from './backgrounds.js?v=20261220a'
+import { setupImageTool } from './image-tool.js?v=20261221b'
 import { setupWatermarkTool } from './watermark-tool.js?v=20261127h'
-import { setupVideoTool } from './video-tool.js?v=20261218a'
+import { setupVideoTool } from './video-tool.js?v=20261221b'
 import { setupComputerCleaner } from './computer-cleaner.js?v=20261127h'
 import { buildChildList, buildTemplatePayload, pushOfficialTemplate, exportTemplateImages, uploadImage } from './esl-template.js?v=20261127h'
 import { generateImage, waitMs } from './pollinations.js?v=20261127h'
 import { escapeHtml as escHtml, normalizeHex as toHex, readFileAsDataURL as readAsDataURL, downloadDataUrl } from './utils.js?v=20261127h'
-import { canvasSizeOf, isLandscapeLayout, BLANK_LAYOUTS, bgFor, sceneOfLayout, LAYOUT_SCENE } from './el.js?v=20261127h'
-import { isBgLayout, bgKeyOf, bgTemplate, bgPageOf, bgPageFor, bgBackgroundOf, setBgOverride, clearBgOverride } from './poster-layouts.js?v=20261127h'
+import { canvasSizeOf, isLandscapeLayout, BLANK_LAYOUTS, bgFor, sceneOfLayout, LAYOUT_SCENE } from './el.js?v=20261220a'
+import { isBgLayout, bgKeyOf, bgTemplate, bgPageOf, bgPageFor, bgBackgroundOf, setBgOverride, clearBgOverride } from './poster-layouts.js?v=20261220a'
 import { ORNAMENTS, ornamentSvg, ornamentName } from './ornaments.js?v=20261127h'
 import { DEFAULT_TYPOGRAPHY } from './typography.js?v=20261127h'
 
@@ -104,7 +104,8 @@ const SCENE_LAYOUT_NOTE = {
   esports: '网吧 / 电竞专用版式',
   dining: '餐饮包厢专用版式',
   hotel: '酒店客房专用版式',
-  fixed: '固定门牌专用版式'
+  fixed: '办公室会议门牌专用版式',
+  free: '空白画布 · 自由添加文字 / 图标 / 图片 / 矩形'
 }
 
 function ensureSceneHint(anchor, id) {
@@ -159,7 +160,7 @@ function renderTabs(containerId, list, current, onPick) {
 }
 
 // 各场景的默认布局：进入场景时若当前布局不属于该场景，就切到这里
-const SCENE_DEFAULT_LAYOUT = { esports: 'media-card', dining: 'dining-red', hotel: 'hotel-jade', fixed: 'fixed-office' }
+const SCENE_DEFAULT_LAYOUT = { esports: 'media-card', dining: 'dining-red', hotel: 'hotel-jade', fixed: 'fixed-office', free: 'blank' }
 // 每个场景各自记住最近用过的布局，来回切场景时回到自己那张
 const sceneLastLayout = Object.assign({}, SCENE_DEFAULT_LAYOUT)
 
@@ -170,9 +171,11 @@ function pickScene(id) {
   const scene = SCENES.find((s) => s.id === id)
   // 布局按场景隔离：当前布局不属于新场景（含四场景共用的空白画布）就切回本场景自己的版式
   const portraitList = layoutsFor(id, 'portrait')
+  // 自由编辑场景横竖屏都是空白画布，上次用的方向也一起记住
+  const wantList = id === 'free' ? portraitList.concat(layoutsFor(id, 'landscape')) : portraitList
   if (LAYOUT_SCENE[config.layout] !== id) {
     const want = sceneLastLayout[id]
-    const target = portraitList.some((l) => l.id === want) ? want : (portraitList[0] ? portraitList[0].id : null)
+    const target = wantList.some((l) => l.id === want) ? want : (portraitList[0] ? portraitList[0].id : null)
     if (target && target !== config.layout) applyLayout(target)
   }
   // 布局卡、素材页、场景说明都跟着场景重建
@@ -181,6 +184,7 @@ function pickScene(id) {
   renderDecoButtons()
   renderBgLibrary()
   syncSceneHints()
+  renderFreeformPanel()
   // 背景设置是本场景独立的：面板控件、纹理高亮都要跟着换
   applyBgEnabledUI()
   renderTextureLib()
@@ -340,6 +344,8 @@ function syncOrientSelect() {
   }
   const grid = document.getElementById('layoutInlineGrid')
   if (grid) grid.classList.toggle('is-landscape', isLandscape)
+  const freeOrient = document.getElementById('freeOrientSelect')
+  if (freeOrient) freeOrient.value = isLandscape ? 'landscape' : 'portrait'
 }
 
 // 「选择布局」右侧的方向下拉：默认竖屏，选横屏即切到 1280×800，选竖屏回到上次竖屏布局。
@@ -349,7 +355,18 @@ function setupOrientSelect() {
   document.body.dataset.orientBound = '1'
   document.addEventListener('change', (e) => {
     const sel = e.target
-    if (!sel || sel.id !== 'orientSelect') return
+    if (!sel) return
+    if (sel.id === 'freeOrientSelect') {
+      // 自由编辑场景的画布方向：竖屏空白 / 横屏空白互相切
+      const target = sel.value === 'landscape' ? 'blank-landscape' : 'blank'
+      if (target !== config.layout) {
+        applyLayout(target)
+        log('已切换画布方向：' + (sel.value === 'landscape' ? '横屏 1280×800' : '竖屏 800×1280'))
+      }
+      syncOrientSelect()
+      return
+    }
+    if (sel.id !== 'orientSelect') return
     const v = sel.value
     if (v === 'landscape') {
       if (isLandscapeLayout(config.layout)) { syncOrientSelect(); return }
@@ -457,6 +474,8 @@ function renderLayoutInline() {
     grid.appendChild(empty)
     return
   }
+  // 自由编辑场景直接从空白画布开始：左侧只显示「自由编辑」卡片，不再画布局缩略图
+  if (currentScene === 'free') return
   list.forEach((l) => {
     const btn = document.createElement('button')
     btn.type = 'button'
@@ -632,15 +651,26 @@ function renderFreeformPanel() {
   const panel = document.getElementById('freeformPanel')
   if (!panel) return
   const show = blankLayoutNow()
+  const card = document.getElementById('freeformCard')
+  if (card) card.hidden = !show
   panel.hidden = !show
+  // 自由编辑场景：隐藏「布局模板」卡片，只留独立的自由编辑卡片和画布方向下拉
+  const layoutCard = document.getElementById('layoutCard')
+  if (layoutCard) layoutCard.hidden = currentScene === 'free'
+  const orientWrap = document.getElementById('freeformOrientWrap')
+  if (orientWrap) orientWrap.hidden = currentScene !== 'free'
+  const freeOrient = document.getElementById('freeOrientSelect')
+  if (freeOrient) freeOrient.value = isLandscapeLayout(config.layout) ? 'landscape' : 'portrait'
   document.body.classList.toggle('blank-layout', show)
   if (!show) { freeSelId = null; return }
-  // 餐饮版式不是「空白」，文案要说清楚：版式元素可以改，不是只能从零加
+  // 文案区分：自由编辑场景 / 整幅底图版式 / 普通空白画布
   const hint = document.getElementById('freeformHint')
   if (hint) {
-    hint.textContent = isBgLayout(config.layout)
-      ? '版式里的文字和形状都能拖动、双击改字，也能继续加新元素'
-      : '画布是空白的，文字、图标、图片、形状都能随手加'
+    hint.textContent = currentScene === 'free'
+      ? '当前是自由画布：点下面按钮加文字、图标、图片或矩形，画布上直接拖动位置、双击改字'
+      : isBgLayout(config.layout)
+        ? '版式里的文字和形状都能拖动、双击改字，也能继续加新元素'
+        : '画布是空白的，文字、图标、图片、形状都能随手加'
   }
   if (freeSelId && !freeById(freeSelId)) freeSelId = null
   renderFreeList()
@@ -1927,13 +1957,6 @@ $('#addItem').addEventListener('click', () => {
   scheduleRender()
 })
 
-/* ============ 输出设置 ============ */
-const outputTargets = {}
-document.querySelectorAll('input[data-target]').forEach((cb) => {
-  outputTargets[cb.dataset.target] = cb.checked
-  cb.addEventListener('change', () => { outputTargets[cb.dataset.target] = cb.checked })
-})
-
 /* ============ 预览缩放 ============ */
 function applyPreviewZoom() {
   fabricEditor.setZoom(previewZoom)
@@ -1945,6 +1968,140 @@ $('#previewZoom').addEventListener('input', (e) => {
   if (sz) sz.textContent = previewZoom + '%'
   applyPreviewZoom()
 })
+
+/* ============ 预览：门牌黑色边框 / 全屏显示 ============ */
+const BEZEL_KEY = 'dp_preview_bezel_v1'
+let bezelOn = true
+try { bezelOn = localStorage.getItem(BEZEL_KEY) !== '0' } catch (e) { /* ignore */ }
+
+// 边框厚度按当前预览画布显示宽度的 5% 实时计算：四边等宽，缩放/全屏时都保持同一比例
+function syncBezelThickness() {
+  const cv = previewHost.querySelector('canvas')
+  const w = cv ? cv.clientWidth : 0
+  if (!w) return
+  const px = Math.max(6, Math.round(w * 0.05))
+  if (previewHost.dataset.bezelPx === String(px)) return
+  previewHost.dataset.bezelPx = String(px)
+  previewHost.style.setProperty('--bezel', px + 'px')
+}
+
+function applyPreviewBezel() {
+  previewHost.classList.toggle('bezel-on', bezelOn)
+  if (bezelOn) syncBezelThickness()
+  const btn = document.getElementById('previewBezel')
+  if (!btn) return
+  btn.classList.toggle('is-on', bezelOn)
+  btn.setAttribute('aria-pressed', bezelOn ? 'true' : 'false')
+  btn.title = bezelOn
+    ? '点击隐藏门牌黑色边框（仅预览，不影响导出图片）'
+    : '点击显示门牌黑色边框（仅预览，不影响导出图片）'
+}
+applyPreviewBezel()
+if (typeof ResizeObserver !== 'undefined') {
+  // 画布缩放 / 切换布局时画布尺寸会变，边框厚度跟着画布宽度同步
+  new ResizeObserver(() => { if (bezelOn) syncBezelThickness() }).observe(previewHost)
+}
+
+const previewBezelBtn = document.getElementById('previewBezel')
+if (previewBezelBtn) {
+  previewBezelBtn.addEventListener('click', () => {
+    bezelOn = !bezelOn
+    try { localStorage.setItem(BEZEL_KEY, bezelOn ? '1' : '0') } catch (e) { /* ignore */ }
+    applyPreviewBezel()
+    if (fsActive) fitFullscreenZoom()
+  })
+}
+
+const previewPanelEl = document.querySelector('.preview-panel')
+const previewFsBtn = document.getElementById('previewFullscreen')
+let fsActive = false
+let fsWentNative = false
+let fsPrevZoom = previewZoom
+
+function setPreviewZoomUI(pct) {
+  previewZoom = pct
+  const slider = document.getElementById('previewZoom')
+  if (slider) slider.value = pct
+  const val = document.getElementById('previewZoomVal')
+  if (val) val.textContent = pct + '%'
+  const sz = document.getElementById('statusZoom')
+  if (sz) sz.textContent = pct + '%'
+  applyPreviewZoom()
+}
+
+function updateFsBtn() {
+  if (!previewFsBtn) return
+  previewFsBtn.textContent = fsActive ? '退出全屏' : '全屏显示'
+  previewFsBtn.classList.toggle('is-on', fsActive)
+  previewFsBtn.title = fsActive ? '退出全屏（Esc）' : '全屏查看预览'
+}
+
+// 全屏时按可用舞台大小自动算一个最合适的缩放，让门牌完整铺满且不出现滚动条
+function fitFullscreenZoom() {
+  const stage = document.getElementById('stage')
+  if (!stage) return
+  const size = fabricEditor.getSize && fabricEditor.getSize()
+  if (!size || !size.w || !size.h) return
+  const cs = getComputedStyle(stage)
+  const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0)
+  const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0)
+  // 黑框厚度 = 画布显示宽度的 5%（左右各一份，合计 10%），按 1.1 倍预留
+  const factor = bezelOn ? 1.1 : 1
+  const availW = Math.max(120, stage.clientWidth - padX - 6)
+  const availH = Math.max(120, stage.clientHeight - padY - 6)
+  const fit = Math.min(availW / (size.w * factor), availH / (size.h * factor))
+  const pct = Math.max(15, Math.min(160, Math.floor(fit * 100)))
+  setPreviewZoomUI(pct)
+}
+
+async function enterPreviewFullscreen() {
+  if (fsActive || !previewPanelEl) return
+  fsActive = true
+  fsWentNative = false
+  fsPrevZoom = previewZoom
+  previewPanelEl.classList.add('preview-fs')
+  document.body.classList.add('preview-fs-lock')
+  updateFsBtn()
+  try {
+    if (previewPanelEl.requestFullscreen && !document.fullscreenElement) {
+      await previewPanelEl.requestFullscreen()
+    }
+  } catch (e) { /* 不支持或被拒时，页面内全屏（CSS 铺满）已生效 */ }
+  if (fsActive) requestAnimationFrame(() => requestAnimationFrame(fitFullscreenZoom))
+}
+
+function leavePreviewFullscreen() {
+  if (!fsActive) return
+  fsActive = false
+  fsWentNative = false
+  if (previewPanelEl) previewPanelEl.classList.remove('preview-fs')
+  document.body.classList.remove('preview-fs-lock')
+  updateFsBtn()
+  setPreviewZoomUI(fsPrevZoom)
+  if (previewPanelEl && document.fullscreenElement === previewPanelEl && document.exitFullscreen) {
+    try { document.exitFullscreen().catch(() => {}) } catch (e) { /* ignore */ }
+  }
+}
+
+if (previewFsBtn) {
+  previewFsBtn.addEventListener('click', () => {
+    if (fsActive) leavePreviewFullscreen()
+    else enterPreviewFullscreen()
+  })
+}
+document.addEventListener('fullscreenchange', () => {
+  if (previewPanelEl && document.fullscreenElement === previewPanelEl) {
+    fsWentNative = true
+    if (fsActive) requestAnimationFrame(() => requestAnimationFrame(fitFullscreenZoom))
+  } else if (fsActive && fsWentNative) {
+    // 用户按 Esc 退出浏览器全屏：同步还原页面状态与缩放
+    leavePreviewFullscreen()
+  }
+})
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && fsActive && !document.fullscreenElement) leavePreviewFullscreen()
+})
+window.addEventListener('resize', () => { if (fsActive) fitFullscreenZoom() })
 
 /* ============ 渲染 ============ */
 function scheduleRender() {
@@ -2105,7 +2262,8 @@ const AI_SCENE_PROMPTS = {
   esports: 'modern esports gaming room interior',
   dining: 'elegant private dining room interior',
   hotel: 'cozy upscale hotel guest room',
-  fixed: 'clean modern office corridor'
+  fixed: 'clean modern office meeting room interior',
+  free: 'clean modern empty wall with soft light'
 }
 // 风格输入支持自由填写：命中内置风格就用它的配色，没命中则沿用科技感结构 + 用户原话当风格
 const AI_STYLE_MATCHERS = [
@@ -2416,18 +2574,24 @@ function setupAIGen() {
   setInterval(refreshAiQuota, 1000)
 }
 
-/* ============ 导出 PNG ============ */
-$('#downloadBtn').addEventListener('click', async () => {
+/* ============ 导出 PNG（第 5 步右下角「下载图片」） ============ */
+function currentExportInfo() {
+  const sz = canvasSizeOf(config.layout)
+  // 整幅底图版式的主名称在画布元素里（不在基础信息里），导出文件名按它来
+  const bgName = isBgLayout(config.layout)
+    ? (bgPageOf(config).find((e) => e.type === 'text' && /-name$/.test(String(e.id))) || {}).text
+    : null
+  const title = bgName || config.roomName || '门牌'
+  return { w: sz.w, h: sz.h, title, fileName: `${title}-${sz.w}x${sz.h}.png` }
+}
+
+async function exportCurrentPng() {
   try {
     const blob = await fabricEditor.exportBlob()
-    const sz = canvasSizeOf(config.layout)
-    // 整幅底图版式的主名称在画布元素里（不在基础信息里），导出文件名按它来
-    const bgName = isBgLayout(config.layout)
-      ? (bgPageOf(config).find((e) => e.type === 'text' && /-name$/.test(String(e.id))) || {}).text
-      : null
+    const info = currentExportInfo()
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
-    a.download = `${bgName || config.roomName || '门牌'}-${sz.w}x${sz.h}.png`
+    a.download = info.fileName
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
     log('已导出 PNG：' + a.download)
@@ -2435,16 +2599,20 @@ $('#downloadBtn').addEventListener('click', async () => {
     log('导出失败：' + (err.message || String(err)))
     console.error(err)
   }
-})
+}
 
-$('#generateBtn').addEventListener('click', () => {
-  if (currentMode === 'ai') {
-    runAiGenerate()
-    return
-  }
-  scheduleRender()
-  log('已按当前配置生成素材（可点击「下载图片」保存）')
-})
+// 第 5 步「输出设置」：刷新文件预览与导出前确认清单
+function updateOutSummary() {
+  const info = currentExportInfo()
+  const setText = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text }
+  setText('outFileName', info.fileName)
+  setText('outFileMeta', `${info.w} × ${info.h} 像素 · PNG`)
+  const scene = SCENES.find((s) => s.id === currentScene) || {}
+  setText('outCheckScene', scene.name || currentScene || '—')
+  setText('outCheckName', info.title || '未命名门牌')
+  setText('outCheckSize', `${info.w} × ${info.h} · ${info.w >= info.h ? '横版' : '竖版'}`)
+  setText('outCheckItems', `${(config.items || []).length} 行`)
+}
 
 /* 第 5 步：存为门店模板（存当前的布局 / 主题 / 全部内容） */
 const saveTplBtn = document.getElementById('saveTplBtn')
@@ -2519,12 +2687,13 @@ $('#composeRun').addEventListener('click', () => {
 /* ============ 页面路由（顶部五项导航） ============ */
 let offlineTool = null
 let currentPage = 'template'
-const PAGE_TITLE = { template: '模板制作', library: '素材库', templates: '模板库', tools: '素材工具', logs: '操作日志', accounts: '账号管理' }
+const PAGE_TITLE = { template: '模板制作', library: '素材库', templates: '模板库', tools: '素材工具', logs: '操作日志', accounts: '账号管理', tutorial: '使用教程' }
 const PAGE_PANEL = {
   templates: '#panel-templates',
   tools: '#panel-tools',
   logs: '#panel-logs',
-  accounts: '#panel-accounts'
+  accounts: '#panel-accounts',
+  tutorial: '#panel-tutorial'
 }
 
 function switchView(page) {
@@ -2532,7 +2701,7 @@ function switchView(page) {
   const topbar = document.getElementById('topbar')
   const wizardBar = document.getElementById('wizardBar')
   document.querySelectorAll(
-    '#panel-local,#panel-compose,#panel-library,#panel-templates,#panel-tools,#panel-logs,#panel-accounts,' +
+    '#panel-local,#panel-compose,#panel-library,#panel-templates,#panel-tools,#panel-logs,#panel-accounts,#panel-tutorial,' +
     '#panel-resize,#panel-watermark,#panel-video,.preview-panel'
   ).forEach((p) => p.classList.add('hidden'))
   const entry = document.getElementById('sceneEntry')
@@ -2565,7 +2734,7 @@ function switchView(page) {
 
 /* ============ 设置：门牌后台登录 / 插入官方模板 ============ */
 const ESL_SESSION_KEY = 'esl_platform_session_v1'
-const SCENE_BIZ_TYPE = { esports: 'internet_bar', dining: 'restaurant_box', hotel: 'hotel_room', fixed: 'fixed_plate' }
+const SCENE_BIZ_TYPE = { esports: 'internet_bar', dining: 'restaurant_box', hotel: 'hotel_room', fixed: 'fixed_plate', free: 'fixed_plate' }
 function loadEslSession() {
   try {
     const s = JSON.parse(localStorage.getItem(ESL_SESSION_KEY) || 'null')
@@ -2784,11 +2953,11 @@ function setupPanelResize() {
 
 /* ============ 模板制作：五步引导（替代原先 7 个平级 tab） ============ */
 const WIZ_STEPS = [
-  { key: 'layout', name: '选择版式', desc: '先挑一套版式，门牌的信息结构就定下来了；右上角可切横屏 / 竖屏。', match: ['布局模板'] },
+  { key: 'layout', name: '选择版式', desc: '先挑一套版式，门牌的信息结构就定下来了；右上角可切横屏 / 竖屏。顶部切到「自由编辑」可直接从空白画布开始。', match: ['布局模板', '自由编辑'] },
   { key: 'style', name: '配色与背景', desc: '灯效主题 + 背景二选一；勾「背景图」后点「打开素材库选背景」挑底图，想要独一无二的底图可以用 AI 生成。', match: ['风格与配色', '背景设置'], ai: true },
-  { key: 'content', name: '填写内容', desc: '房间名必填，机位号与配置行按实际填；超过 6 行会自动缩字。', match: ['基础信息', '配置行管理'] },
+  { key: 'content', name: '填写内容', desc: '房间名可留空，机位号与配置行按实际填；超过 6 行会自动缩字。', match: ['基础信息', '配置行管理'] },
   { key: 'typo', name: '微调排版', desc: '先去上面「装饰素材」挑线条、纹理、机位牌、框框、纹样，再按需调字号、间距、颜色；不想调直接下一步。', match: ['排版调整'] },
-  { key: 'output', name: '生成素材', desc: '勾选要出的素材、确认目录，生成后可下载或存成门店模板。', match: ['输出设置'] }
+  { key: 'output', name: '生成素材', desc: '点右下角「下载图片」保存 PNG，也可存为门店模板复用。', match: ['输出设置', '导出前确认'] }
 ]
 let wizardStep = 0
 let wizardGo = () => {}
@@ -2903,7 +3072,9 @@ function setupWizard() {
     '<button type="button" class="btn btn-ghost" id="wizPrev">上一步</button>' +
     '<span class="wizard-pos" id="wizPos">第 1 / 5 步</span>' +
     '<button type="button" class="btn btn-outline" id="wizNext">下一步</button>' +
-    '<button type="button" class="btn btn-primary" id="wizDone">完成并生成</button>'
+    '<button type="button" class="btn btn-primary" id="wizDone">' +
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>' +
+    '下载图片</button>'
   panel.appendChild(foot)
 
   let stepAnimTimer = 0
@@ -2946,32 +3117,15 @@ function setupWizard() {
     if (next) next.hidden = wizardStep === n - 1
     const done = document.getElementById('wizDone')
     if (done) done.hidden = wizardStep !== n - 1
+    if (wizardStep === n - 1) updateOutSummary()
     scroller.scrollTop = 0
   }
   wizardGo = goStep
 
   document.getElementById('wizPrev').addEventListener('click', () => goStep(wizardStep - 1))
-  // 第 3 步房间名必填：没填就不让往下走
-  function requireRoomName() {
-    if (wizardStep !== 2) return true
-    const rn = document.getElementById('roomName')
-    if (rn && !rn.value.trim()) {
-      log('房间名是必填项，填好再进入下一步')
-      rn.focus()
-      rn.classList.add('field-error')
-      setTimeout(() => rn.classList.remove('field-error'), 1600)
-      return false
-    }
-    return true
-  }
-  document.getElementById('wizNext').addEventListener('click', () => {
-    if (requireRoomName()) goStep(wizardStep + 1)
-  })
-  document.getElementById('wizDone').addEventListener('click', () => {
-    if (!requireRoomName()) return
-    const g = document.getElementById('generateBtn')
-    if (g) g.click()
-  })
+  // 房间名为选填项，可直接进入下一步 / 下载图片
+  document.getElementById('wizNext').addEventListener('click', () => goStep(wizardStep + 1))
+  document.getElementById('wizDone').addEventListener('click', () => exportCurrentPng())
 
   // 供画布交互（如点击媒体区）从外部跳步
   panel._activateTab = (i) => {
@@ -2986,13 +3140,13 @@ function setupWizard() {
 
 /* 装饰素材：选择条（线条 / 纹理 / 机位 / 框框 / 纹样），放在第 4 步「微调排版」里 */
 // 背景图独立成第 2 步的「背景图片库」；配置图标走每行的「素材库」弹窗，这里不再重复列
-// 素材类目按场景归属：网吧电竞 5 类全有；餐饮 / 酒店 / 固定门牌只留「纹样素材」
+// 素材类目按场景归属：网吧电竞 5 类全有；餐饮 / 酒店 / 办公室会议门牌只留「纹样素材」；自由编辑 5 类全有
 const LIB_PANES = [
-  { id: 'line', name: '线条素材', sel: '#libPaneLine', scenes: ['esports'] },
-  { id: 'texture', name: '纹理素材', sel: '#libPaneTexture', scenes: ['esports'] },
-  { id: 'booth', name: '机位素材', sel: '#libPaneBooth', scenes: ['esports'] },
-  { id: 'frame', name: '框框素材', sel: '#libPaneFrame', scenes: ['esports'] },
-  { id: 'ornament', name: '纹样素材', sel: '#libPaneOrnament', scenes: ['dining', 'hotel', 'fixed'] }
+  { id: 'line', name: '线条素材', sel: '#libPaneLine', scenes: ['esports', 'free'] },
+  { id: 'texture', name: '纹理素材', sel: '#libPaneTexture', scenes: ['esports', 'free'] },
+  { id: 'booth', name: '机位素材', sel: '#libPaneBooth', scenes: ['esports', 'free'] },
+  { id: 'frame', name: '框框素材', sel: '#libPaneFrame', scenes: ['esports', 'free'] },
+  { id: 'ornament', name: '纹样素材', sel: '#libPaneOrnament', scenes: ['dining', 'hotel', 'fixed', 'free'] }
 ]
 let libActivePane = 'line'
 
@@ -3066,7 +3220,7 @@ function renderIconLib() {
 }
 
 /* ============ 素材页：纹样素材（点击 / 拖到画布生成可缩放、可改色的线条纹样） ============ */
-const ORNAMENT_DEFAULT_COLOR = { dining: '#e6c07a', hotel: '#dcb87e', fixed: '#e6c98c' }
+const ORNAMENT_DEFAULT_COLOR = { dining: '#e6c07a', hotel: '#dcb87e', fixed: '#e6c98c', free: '#c9a44f' }
 
 function addOrnament(ornamentId, pt) {
   if (!blankLayoutNow()) return

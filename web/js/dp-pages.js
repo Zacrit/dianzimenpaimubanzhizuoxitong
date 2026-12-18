@@ -59,7 +59,7 @@ function authScreen(panelHtml) {
         </div>
         <div class="login-brand-main">
           <h1>门店门牌模板<br/>一个人做，多人共用</h1>
-          <p>从选版式到导出成品，五步完成；网吧电竞、餐饮包厢、酒店客房、固定门牌都适用。</p>
+          <p>从选版式到导出成品，五步完成；网吧电竞、餐饮包厢、酒店客房、办公室会议门牌和自由编辑都适用。</p>
           <ul class="login-feats">
             <li><i>1</i><div><b>五步向导制作</b><span>选版式 → 配色背景 → 填内容 → 微调排版 → 生成素材</span></div></li>
             <li><i>2</i><div><b>四项素材工具</b><span>图片尺寸调整、图片去水印、视频格式转换、AI 生成图片</span></div></li>
@@ -269,7 +269,6 @@ function applyPermissions() {
     el.classList.toggle('is-locked', !ok)
     el.title = ok ? '' : '当前角色只读，没有这项权限'
   })
-  const g = $('#generateBtn'); if (g) g.disabled = !canMake
   const s = $('#saveTplBtn'); if (s) s.disabled = !canSave
   set('#wizNext,#wizDone,#wizPrev', canMake)
   $$('#toolHost button').forEach((b) => { b.disabled = !canTools })
@@ -281,11 +280,11 @@ function applyPermissions() {
 }
 
 /* ---------------- 模板库 ---------------- */
-const SCENE_LIST = [['all', '全部场景'], ['esports', '网吧电竞'], ['dining', '餐饮包厢'], ['hotel', '酒店客房'], ['fixed', '固定门牌']]
+const SCENE_LIST = [['all', '全部场景'], ['esports', '网吧电竞'], ['dining', '餐饮包厢'], ['hotel', '酒店客房'], ['fixed', '办公室会议门牌'], ['free', '自由编辑']]
 let tplScene = 'all'
 
 function sceneName(id) {
-  const map = { esports: '网吧电竞', dining: '餐饮包厢', hotel: '酒店客房', fixed: '固定门牌' }
+  const map = { esports: '网吧电竞', dining: '餐饮包厢', hotel: '酒店客房', fixed: '办公室会议门牌', free: '自由编辑' }
   return map[id] || id || '未分类'
 }
 
@@ -421,7 +420,11 @@ function buildTools() {
 }
 
 function activateTool(key) {
-  $$('#toolTabs button').forEach((b) => b.classList.toggle('active', b.dataset.tool === key))
+  $$('#toolTabs button').forEach((b) => {
+    const on = b.dataset.tool === key
+    b.classList.toggle('active', on)
+    b.setAttribute('aria-pressed', on ? 'true' : 'false')
+  })
   $$('#toolHost .tool-page-card').forEach((c) => { c.hidden = c.dataset.tool !== key })
 }
 
@@ -758,6 +761,45 @@ function startPolling() {
   }, 15000)
 }
 
+/* ---------------- 使用教程 ---------------- */
+// 点击示意图 → 全屏放大查看，点任意处或按 Esc 关闭
+function closeTutLightbox() {
+  document.querySelectorAll('.tut-lightbox').forEach((el) => el.remove())
+  document.removeEventListener('keydown', onTutLightboxKey)
+}
+function onTutLightboxKey(e) { if (e.key === 'Escape') closeTutLightbox() }
+function openTutLightbox(src, alt) {
+  closeTutLightbox()
+  const box = document.createElement('div')
+  box.className = 'tut-lightbox'
+  box.title = '点击关闭'
+  box.innerHTML = '<img src="' + esc(src) + '" alt="' + esc(alt || '') + '" /><span class="tut-lightbox-tip">点击任意处或按 Esc 关闭</span>'
+  box.addEventListener('click', closeTutLightbox)
+  document.body.appendChild(box)
+  document.addEventListener('keydown', onTutLightboxKey)
+}
+
+// 目录按钮：平滑滚到对应小节并高亮；滚动容器是 #panel-tutorial 本身（.config-panel 可滚动）
+function initTutorial() {
+  const panel = document.getElementById('panel-tutorial')
+  if (!panel || panel.dataset.tutReady === '1') return
+  panel.dataset.tutReady = '1'
+  panel.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-tut-jump]')
+    if (btn) {
+      const target = panel.querySelector('#tut-' + btn.dataset.tutJump)
+      if (!target) return
+      // 目录按钮在页面最上方而面板是滚动容器：直接 scrollIntoView 会自动滚到容器里
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      panel.querySelectorAll('[data-tut-jump]').forEach((b) => b.classList.toggle('active', b === btn))
+      return
+    }
+    // 示意图点击放大
+    const img = e.target.closest('.tut-fig img, .tut-fig-pair img, .tut-step img, .tut-wide-pair img')
+    if (img) openTutLightbox(img.getAttribute('src'), img.getAttribute('alt'))
+  })
+}
+
 /* ---------------- 启动 ---------------- */
 async function boot() {
   // 1) 先只等后台数据（/api/state，很快），尽早把登录页 / 首启页 / 报错页显示出来；
@@ -781,6 +823,7 @@ async function boot() {
     if (e.detail.page === 'logs') renderLogs()
     if (e.detail.page === 'accounts') renderAccounts()
     if (e.detail.page === 'tools') { buildTools(); renderToolHistory() }
+    if (e.detail.page === 'tutorial') initTutorial()
   })
   startPolling()
   if (DP.state().error) {

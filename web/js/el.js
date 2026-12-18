@@ -8,7 +8,7 @@ export const LANDSCAPE_WIDTH = 1280
 export const LANDSCAPE_HEIGHT = 800
 
 // 空白布局：竖屏 / 横屏各一个，画布上不放任何元素（背景仍由「背景设置」决定）
-// 整幅底图版式（餐饮 3 套 / 酒店 2 套 / 固定门牌 1 套）与空白画布同构：元素都是自由元素，
+// 整幅底图版式（餐饮 3 套 / 酒店 2 套 / 办公室会议门牌 1 套）与空白画布同构：元素都是自由元素，
 // 所以同样走这套「可自由编辑」的路径（背景图由 poster-layouts.js 提供）
 export const BLANK_LAYOUTS = [
   'blank', 'blank-landscape',

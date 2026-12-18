@@ -217,6 +217,7 @@ export function setupImageTool() {
         if (lockRatio) lockRatio.checked = false
         wInput.value = w
         hInput.value = h
+        setActivePreset()
         render().catch(() => {})
       })
     })

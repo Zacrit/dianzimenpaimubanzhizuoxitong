@@ -11,8 +11,8 @@ export const BG_LAYOUTS = [
   // 酒店客房
   { id: 'hotel-jade', key: 'jade', name: '酒店·雅致客房（墨绿金）', scene: 'hotel' },
   { id: 'hotel-slate', key: 'slate', name: '酒店·简约客房（浅灰蓝）', scene: 'hotel' },
-  // 固定门牌
-  { id: 'fixed-office', key: 'office', name: '门牌·部门科室（胡桃木）', scene: 'fixed' }
+  // 办公室会议门牌
+  { id: 'fixed-office', key: 'office', name: '办公室会议门牌（胡桃木）', scene: 'fixed' }
 ]
 
 const BY_ID = {}

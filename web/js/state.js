@@ -13,7 +13,7 @@ export const DEFAULT_BG = () => ({
 })
 
 export const DEFAULT_CONFIG = {
-    // 当前场景：esports 网吧电竞 | dining 餐饮包厢 | hotel 酒店客房 | fixed 固定门牌
+    // 当前场景：esports 网吧电竞 | dining 餐饮包厢 | hotel 酒店客房 | fixed 办公室会议门牌 | free 自由编辑
     // 背景与素材都按场景分开保存，切场景时自动跟着换
     scene: 'esports',
     roomName: '电竞豪华包间',
@@ -26,8 +26,8 @@ export const DEFAULT_CONFIG = {
     // 顶部/背景媒体：type image|video，src 原始数据，cover 用于渲染的封面图；width/height/x/y 用于 media-card 布局的媒体区
     media: { type: null, src: null, cover: null, width: 800, height: 438, x: 0, y: 0, fit: 'contain' },
     // 背景：按场景各存一份（见 DEFAULT_BG），只作用于本场景的普通布局；
-    // 餐饮/酒店/固定门牌的整幅版式另有自己的「版式底图」（config.posterBg）
-    backgrounds: { esports: DEFAULT_BG(), dining: DEFAULT_BG(), hotel: DEFAULT_BG(), fixed: DEFAULT_BG() },
+    // 餐饮/酒店/办公室会议门牌的整幅版式另有自己的「版式底图」（config.posterBg）
+    backgrounds: { esports: DEFAULT_BG(), dining: DEFAULT_BG(), hotel: DEFAULT_BG(), fixed: DEFAULT_BG(), free: DEFAULT_BG() },
     // 从素材页拖动到画布上的装饰线：{ id, style: accent|solid|thick|dashed, x, y, w }
     decoLines: [],
     // 从素材页「机位素材」拖到画布上的机位牌：{ id, style: pill|round|square|tag|neon, text, color, x, y, w }
@@ -105,7 +105,8 @@ export const SCENES = [
     { id: 'esports', name: '网吧电竞' },
     { id: 'dining', name: '餐饮包厢' },
     { id: 'hotel', name: '酒店客房' },
-    { id: 'fixed', name: '固定门牌' }
+    { id: 'fixed', name: '办公室会议门牌' },
+    { id: 'free', name: '自由编辑' }
 ]
 
 // 制作模式

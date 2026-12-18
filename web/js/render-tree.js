@@ -1,4 +1,4 @@
-import { el, CARD_WIDTH, CARD_HEIGHT, bgFor, sceneOfLayout } from './el.js?v=20261127h'
+import { el, CARD_WIDTH, CARD_HEIGHT, bgFor, sceneOfLayout } from './el.js?v=20261220a'
 import { resolveTheme } from './themes.js?v=20261127h'
 import { hardwareIcon } from './hardware-icons.js?v=20261127h'
 import { resolveTypography, pickColor } from './typography.js?v=20261127h'
@@ -7,19 +7,19 @@ import { hexA } from './utils.js?v=20261127h'
 const translate = (x, y) => `translate(${x || 0}px, ${y || 0}px)`
 
 // 布局模板选项：orient 区分画布方向，布局卡片只列当前方向的那几张，方向由「选择布局」旁的下拉切换
-// scenes：该布局属于哪些场景。四个场景各自一套：网吧电竞 3 张通用、餐饮 3 套、酒店 2 套、固定门牌 1 套。
+// scenes：该布局属于哪些场景。网吧电竞 3 张通用、餐饮 3 套、酒店 2 套、办公室会议门牌 1 套；空白画布额外给「自由编辑」场景用。
 export const LAYOUT_OPTIONS = [
   { id: 'dining-red', name: '餐饮·国潮喜宴（红金）', orient: 'portrait', scenes: ['dining'] },
   { id: 'dining-cream', name: '餐饮·茶席雅间（米色）', orient: 'portrait', scenes: ['dining'] },
   { id: 'dining-ink', name: '餐饮·水墨雅集（青蓝）', orient: 'portrait', scenes: ['dining'] },
   { id: 'hotel-jade', name: '酒店·雅致客房（墨绿金）', orient: 'portrait', scenes: ['hotel'] },
   { id: 'hotel-slate', name: '酒店·简约客房（浅灰蓝）', orient: 'portrait', scenes: ['hotel'] },
-  { id: 'fixed-office', name: '门牌·部门科室（胡桃木）', orient: 'portrait', scenes: ['fixed'] },
+  { id: 'fixed-office', name: '办公室会议门牌（胡桃木）', orient: 'portrait', scenes: ['fixed'] },
   { id: 'tech-card', name: '科技卡片（深色边框·渐变）', orient: 'portrait', scenes: ['esports'] },
   { id: 'media-card', name: '上媒体下配置（包间名称在下）', orient: 'portrait', scenes: ['esports'] },
-  { id: 'blank', name: '空白（什么都不放）', orient: 'portrait', scenes: ['esports', 'dining', 'hotel', 'fixed'] },
+  { id: 'blank', name: '空白（什么都不放）', orient: 'portrait', scenes: ['esports', 'dining', 'hotel', 'fixed', 'free'] },
   { id: 'landscape', name: '横屏（左媒体右配置）', orient: 'landscape', scenes: ['esports'] },
-  { id: 'blank-landscape', name: '横屏空白（什么都不放）', orient: 'landscape', scenes: ['esports'] }
+  { id: 'blank-landscape', name: '横屏空白（什么都不放）', orient: 'landscape', scenes: ['esports', 'free'] }
 ]
 
 // 按场景 + 方向取布局卡；场景没有该方向的布局（比如餐饮只有竖屏）返回空数组

@@ -60,7 +60,9 @@ export function getBackgrounds() {
 }
 
 // 只取某个场景的背景图；历史上传图没有 scene 字段时按网吧归（老素材都是网吧做的）
+// 「自由编辑」是通用空白画布，可以使用全部背景图
 export function getBackgroundsFor(scene) {
+  if (scene === 'free') return getBackgrounds()
   return getBackgrounds().filter((b) => (b.scene || 'esports') === scene)
 }
 

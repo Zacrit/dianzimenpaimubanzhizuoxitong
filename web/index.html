@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>电子门牌模板制作系统</title>
-  <link rel="stylesheet" href="css/style.css?v=20261127h" />
-  <link rel="stylesheet" href="css/modules.css?v=20261218a" />
+  <link rel="stylesheet" href="css/style.css?v=20261220a" />
+  <link rel="stylesheet" href="css/modules.css?v=20261221f" />
 </head>
 <body class="auth-pending">
   <header class="appbar">
@@ -22,6 +22,7 @@
       <button type="button" class="appnav-item active" data-page="template">模板制作</button>
       <button type="button" class="appnav-item" data-page="templates">模板库</button>
       <button type="button" class="appnav-item" data-page="tools">素材工具</button>
+      <button type="button" class="appnav-item" data-page="tutorial">使用教程</button>
       <button type="button" class="appnav-item" data-page="logs">操作日志</button>
       <button type="button" class="appnav-item" data-page="accounts">账号管理</button>
     </nav>
@@ -37,9 +38,6 @@
   <main class="main">
     <header class="topbar" id="topbar">
       <div class="tabs scene-tabs" id="sceneTabs"></div>
-      <div class="topbar-actions">
-        <button class="btn btn-primary" id="generateBtn" type="button">生成素材</button>
-      </div>
     </header>
     <div class="wizard-bar" id="wizardBar">
       <ol class="steps" id="stepList"></ol>
@@ -87,7 +85,7 @@
                 <option value="internet_bar">网吧电竞</option>
                 <option value="restaurant_box">餐饮包厢</option>
                 <option value="hotel_room">酒店客房</option>
-                <option value="fixed_plate">固定门牌</option>
+                <option value="fixed_plate">办公室会议门牌</option>
               </select>
             </div>
             <div class="field">
@@ -204,7 +202,7 @@
           </div>
         </div>
 
-        <div class="card">
+        <div class="card" id="layoutCard">
           <h3>布局模板</h3>
           <div class="field">
             <div class="layout-head">
@@ -219,9 +217,41 @@
             <button type="button" id="openLayoutBtn" hidden>选择布局</button>
             <div class="layout-inline-grid" id="layoutInlineGrid"></div>
           </div>
+          <div class="media-pick">
+            <label>顶部 / 背景媒体（图片或视频）</label>
+            <div class="media-pick-row">
+              <button type="button" id="mediaUploadBtn" class="btn-secondary">上传媒体</button>
+              <span id="mediaName" class="media-name">未选择</span>
+              <button type="button" id="mediaClearBtn" class="icon-del" title="移除媒体" hidden>×</button>
+            </div>
+            <input type="file" id="mediaFile" accept="image/*,video/*" hidden />
+            <p class="hint">视频将自动截取一帧作为封面，导出为静态图片</p>
+          </div>
+          <div id="mediaCardControls" hidden>
+            <div class="type-section-title">媒体区尺寸与位置 <small>（可在画布上拖拽调整）</small></div>
+            <div class="range-row"><span>媒体区宽度</span><input type="range" data-media="width" min="100" max="800" value="800" /><b data-val="mediaWidth">800</b></div>
+            <div class="range-row"><span>媒体区高度</span><input type="range" data-media="height" min="80" max="900" value="438" /><b data-val="mediaHeight">438</b></div>
+            <div class="range-row"><span>水平位置 X</span><input type="range" data-media="x" min="-300" max="300" value="0" /><b data-val="mediaX">0</b></div>
+            <div class="range-row"><span>垂直位置 Y</span><input type="range" data-media="y" min="-300" max="600" value="0" /><b data-val="mediaY">0</b></div>
+            <div class="range-row"><span>填充方式</span><select id="mediaFit" style="flex:1"><option value="contain" selected>完整显示（contain）</option><option value="cover">裁剪填满（cover）</option></select></div>
+          </div>
+        </div>
+
+        <!-- 自由编辑：独立卡片。顶部场景切到「自由编辑」时只显示这张（隐藏布局模板卡片）；
+             其他场景选了空白 / 整幅底图版式时，它也会出现在布局模板下面继续可用 -->
+        <div class="card freeform-card" id="freeformCard" hidden>
+          <div class="card-head-inline freeform-card-head">
+            <h3>自由编辑</h3>
+            <label class="freeform-orient" id="freeformOrientWrap" hidden>
+              <span>画布方向</span>
+              <select id="freeOrientSelect" class="orient-select" autocomplete="off" title="画布方向">
+                <option value="portrait">竖屏 800×1280</option>
+                <option value="landscape">横屏 1280×800</option>
+              </select>
+            </label>
+          </div>
           <div class="freeform-panel" id="freeformPanel" hidden>
             <div class="freeform-head">
-              <span class="freeform-title">自由编辑</span>
               <span class="freeform-hint" id="freeformHint">画布是空白的，文字、图标、图片、形状都能随手加</span>
             </div>
             <div class="freeform-add">
@@ -247,24 +277,6 @@
             <div class="freeform-list" id="freeformList"></div>
             <div class="freeform-inspector" id="freeformInspector"></div>
             <p class="hint freeform-tip">画布上直接拖动位置，双击文字改内容；选中后按 Delete 删除。双击空白处也能就地加文字。</p>
-          </div>
-          <div class="media-pick">
-            <label>顶部 / 背景媒体（图片或视频）</label>
-            <div class="media-pick-row">
-              <button type="button" id="mediaUploadBtn" class="btn-secondary">上传媒体</button>
-              <span id="mediaName" class="media-name">未选择</span>
-              <button type="button" id="mediaClearBtn" class="icon-del" title="移除媒体" hidden>×</button>
-            </div>
-            <input type="file" id="mediaFile" accept="image/*,video/*" hidden />
-            <p class="hint">视频将自动截取一帧作为封面，导出为静态图片</p>
-          </div>
-          <div id="mediaCardControls" hidden>
-            <div class="type-section-title">媒体区尺寸与位置 <small>（可在画布上拖拽调整）</small></div>
-            <div class="range-row"><span>媒体区宽度</span><input type="range" data-media="width" min="100" max="800" value="800" /><b data-val="mediaWidth">800</b></div>
-            <div class="range-row"><span>媒体区高度</span><input type="range" data-media="height" min="80" max="900" value="438" /><b data-val="mediaHeight">438</b></div>
-            <div class="range-row"><span>水平位置 X</span><input type="range" data-media="x" min="-300" max="300" value="0" /><b data-val="mediaX">0</b></div>
-            <div class="range-row"><span>垂直位置 Y</span><input type="range" data-media="y" min="-300" max="600" value="0" /><b data-val="mediaY">0</b></div>
-            <div class="range-row"><span>填充方式</span><select id="mediaFit" style="flex:1"><option value="contain" selected>完整显示（contain）</option><option value="cover">裁剪填满（cover）</option></select></div>
           </div>
         </div>
 
@@ -333,7 +345,7 @@
         <div class="card">
           <h3>基础信息</h3>
           <div class="form-grid">
-            <div class="field"><label>房间名称</label><input type="text" id="roomName" placeholder="如：电竞豪华包间" /></div>
+            <div class="field"><label>房间名称（选填）</label><input type="text" id="roomName" placeholder="可留空，如：电竞豪华包间" /></div>
             <div class="field"><label>副标题</label><input type="text" id="subtitle" /></div>
             <div class="field"><label>机位号</label><input type="text" id="machineNo" placeholder="机位素材牌上的文字，如 A-01" /></div>
           </div>
@@ -350,20 +362,42 @@
           <div class="card-actions"><button class="btn btn-outline" id="addItem" type="button">+ 添加一行</button></div>
         </div>
 
-        <div class="card">
-          <h3>输出设置</h3>
-          <div class="checks">
-            <label class="check"><input type="checkbox" data-target="card" checked /> 完整门牌卡</label>
-            <label class="check"><input type="checkbox" data-target="poster" /> 整屏海报</label>
+        <div class="card out-card">
+          <div class="out-head">
+            <div>
+              <h3>输出设置</h3>
+              <p class="hint">导出 PNG 与右侧预览一致，文件名自动带门牌名称和尺寸。</p>
+            </div>
+            <span class="out-format">PNG 图片</span>
           </div>
-          <div class="out-dir">
-            <input type="text" id="outDir" value="doorplate-output" readonly />
-            <button class="btn btn-outline" id="downloadBtn" type="button">下载图片</button>
+          <div class="out-summary">
+            <span class="out-summary-ic" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M4 17l5-4.5 3.5 3 2.5-2 5 4"/></svg>
+            </span>
+            <div class="out-summary-tx">
+              <small>将下载的文件</small>
+              <b id="outFileName">门牌-800x1280.png</b>
+              <small id="outFileMeta">800 × 1280 像素 · PNG</small>
+            </div>
           </div>
-          <div class="btn-row" style="margin-top:10px">
-            <button class="btn btn-primary" id="saveTplBtn" type="button">存为门店模板</button>
+          <div class="out-save">
+            <div class="out-save-tx">
+              <b>想以后一键套用？</b>
+              <p class="hint" id="saveTplHint">把当前版式、配色和内容存进「模板库」，模板名默认取场景 + 房间名。</p>
+            </div>
+            <button class="btn btn-outline" id="saveTplBtn" type="button">存为门店模板</button>
           </div>
-          <p class="hint" id="saveTplHint">保存后在「模板库」里可一键复用；模板名默认取场景 + 房间名。</p>
+        </div>
+
+        <div class="card out-check">
+          <h3>导出前确认</h3>
+          <ul class="out-check-list">
+            <li><span>场景</span><b id="outCheckScene">—</b></li>
+            <li><span>门牌名称</span><b id="outCheckName">—</b></li>
+            <li><span>画布尺寸</span><b id="outCheckSize">—</b></li>
+            <li><span>配置行</span><b id="outCheckItems">—</b></li>
+          </ul>
+          <p class="hint out-check-hint">发现内容要改？点左下角「上一步」回去调整，改完再回来下载。</p>
         </div>
         </div>
       </section>
@@ -427,40 +461,95 @@
 
       <!-- 工具：图片尺寸调整 -->
       <section class="config-panel hidden" id="panel-resize">
-        <div class="card">
-          <h3>图片尺寸调整</h3>
-          <p class="hint">宽高自己填，也能点下面快捷尺寸。选「裁剪填满」输出不会留白边，选「完整留边」则整张图都在、边上补背景色。</p>
-          <label class="upload-drop" id="resizeDrop">
-            <input type="file" id="resizeFile" accept="image/*" hidden />
-            <span class="upload-drop-icon">+</span>
-            <span>点击选择图片，或将图片拖到此处</span>
-          </label>
-          <div class="tool-source" id="resizeSource" hidden>
-            <img id="resizeSrcImg" alt="原图预览" />
-            <div class="tool-source-meta">
-              <div id="resizeSrcName" class="tool-fname"></div>
-              <div id="resizeSrcDim" class="tool-info"></div>
+        <div class="card tool-card">
+          <div class="tool-head">
+            <span class="tool-head-ic" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 15v5h-5M15 4h5v5M9 20H4v-5"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>
+            </span>
+            <div class="tool-head-tx">
+              <h3>图片尺寸调整</h3>
+              <p class="hint">宽高自己填，也能点常用尺寸。选「裁剪填满」输出不会留白边，选「完整留边」则整张图都在、边上补黑色。</p>
             </div>
           </div>
+          <div class="tool-work">
+            <div class="tool-stage">
+              <label class="upload-drop" id="resizeDrop">
+                <input type="file" id="resizeFile" accept="image/*" hidden />
+                <span class="upload-drop-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>
+                </span>
+                <span class="upload-drop-title">点击选择图片，或将图片拖到此处</span>
+                <span class="upload-drop-sub">支持 JPG、PNG、WebP</span>
+              </label>
+              <div class="tool-source" id="resizeSource" hidden>
+                <div class="tool-source-thumb"><img id="resizeSrcImg" alt="原图预览" /></div>
+                <div class="tool-source-meta">
+                  <span class="tool-source-tag">原图</span>
+                  <div id="resizeSrcName" class="tool-fname"></div>
+                  <div id="resizeSrcDim" class="tool-info"></div>
+                </div>
+              </div>
+              <div class="tool-out" id="resizeOutWrap" hidden>
+                <div class="tool-out-head"><span class="tool-source-tag is-out">输出预览</span><span class="tool-out-note">按当前设置实时生成</span></div>
+                <div class="tool-out-frame"><img id="resizeOutImg" alt="输出预览" /></div>
+              </div>
+            </div>
 
-          <div class="size-block">
-            <div class="size-head"><span>目标尺寸</span><span class="tool-info" id="resizeOutInfo">-</span></div>
-            <div class="size-inputs">
-              <label>宽 <input type="number" id="resizeW" min="16" max="8192" step="1" value="800" /> px</label>
-              <span class="size-x">×</span>
-              <label>高 <input type="number" id="resizeH" min="16" max="8192" step="1" value="1280" /> px</label>
-              <label class="size-lock"><input type="checkbox" id="resizeLockRatio" /> 锁定原图比例</label>
-            </div>
-            <div class="size-presets" id="resizePresets">
-              <button type="button" data-w="800" data-h="1280" class="size-preset active">门牌竖版 800×1280</button>
-              <button type="button" data-w="400" data-h="640" class="size-preset">小图 400×640</button>
-              <button type="button" data-w="1920" data-h="1080" class="size-preset">横版 1920×1080</button>
-              <button type="button" data-w="800" data-h="400" class="size-preset">媒体区 800×400</button>
-            </div>
-            <div class="size-options">
-              <label class="size-mode"><input type="radio" name="resizeFit" value="cover" checked /> 裁剪填满（无白边）</label>
-              <label class="size-mode"><input type="radio" name="resizeFit" value="contain" /> 完整留边</label>
-              <label class="size-mode">格式
+            <div class="tool-settings">
+              <div class="tool-sec-head">
+                <h4>输出设置</h4>
+                <span class="tool-info" id="resizeOutInfo">选择图片后显示</span>
+              </div>
+              <div class="dim-row">
+                <label class="dim-field">
+                  <span>宽度</span>
+                  <span class="dim-box"><input type="number" id="resizeW" min="16" max="8192" step="1" value="800" /><i>px</i></span>
+                </label>
+                <span class="dim-times" aria-hidden="true">×</span>
+                <label class="dim-field">
+                  <span>高度</span>
+                  <span class="dim-box"><input type="number" id="resizeH" min="16" max="8192" step="1" value="1280" /><i>px</i></span>
+                </label>
+              </div>
+              <label class="size-lock"><input type="checkbox" id="resizeLockRatio" /><span>锁定原图比例</span></label>
+
+              <div class="preset-block">
+                <span class="preset-label">常用尺寸</span>
+                <div class="size-presets" id="resizePresets">
+                  <button type="button" data-w="800" data-h="1280" class="size-preset active">
+                    <span class="preset-shape" style="--ar:.625" aria-hidden="true"><i></i></span>
+                    <span class="preset-txt"><b>门牌竖版</b><small>800 × 1280</small></span>
+                  </button>
+                  <button type="button" data-w="400" data-h="800" class="size-preset">
+                    <span class="preset-shape" style="--ar:.5" aria-hidden="true"><i></i></span>
+                    <span class="preset-txt"><b>小图</b><small>400 × 800</small></span>
+                  </button>
+                  <button type="button" data-w="1920" data-h="1080" class="size-preset">
+                    <span class="preset-shape" style="--ar:1.777" aria-hidden="true"><i></i></span>
+                    <span class="preset-txt"><b>横版</b><small>1920 × 1080</small></span>
+                  </button>
+                  <button type="button" data-w="800" data-h="400" class="size-preset">
+                    <span class="preset-shape" style="--ar:2" aria-hidden="true"><i></i></span>
+                    <span class="preset-txt"><b>媒体区</b><small>800 × 400</small></span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="preset-block">
+                <span class="preset-label">填充方式</span>
+                <div class="fit-options">
+                  <label class="fit-option">
+                    <input type="radio" name="resizeFit" value="cover" checked />
+                    <span><b>裁剪填满</b><small>铺满画面，不留白边</small></span>
+                  </label>
+                  <label class="fit-option">
+                    <input type="radio" name="resizeFit" value="contain" />
+                    <span><b>完整留边</b><small>整张保留，空白补黑</small></span>
+                  </label>
+                </div>
+              </div>
+
+              <label class="format-row"><span>输出格式</span>
                 <select id="resizeFormat">
                   <option value="jpg">JPG（96dpi）</option>
                   <option value="png">PNG</option>
@@ -469,29 +558,36 @@
             </div>
           </div>
 
-          <div class="tool-out" id="resizeOutWrap" hidden>
-            <img id="resizeOutImg" alt="输出预览" />
-          </div>
-
           <div class="card-actions tool-actions" id="resizeActions" hidden>
-            <button class="btn btn-primary" id="resizeDownload" type="button">按当前尺寸下载</button>
             <span id="resizeStatus" class="tool-info"></span>
+            <button class="btn btn-primary" id="resizeDownload" type="button">按当前尺寸下载</button>
           </div>
         </div>
       </section>
 
       <!-- 工具：图片去水印 -->
       <section class="config-panel hidden" id="panel-watermark">
-        <div class="card">
-          <h3>图片去水印</h3>
-          <p class="hint">上传图片后，在下方用「涂抹」或「框选」标记水印区域，再点「去除水印」。支持撤销标记、重置与下载 PNG。</p>
+        <div class="card tool-card">
+          <div class="tool-head">
+            <span class="tool-head-ic" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M14.5 4.5l5 5-8.5 8.5H6l-2-2L14.5 4.5z"/><path d="M10 9l5 5"/></svg>
+            </span>
+            <div class="tool-head-tx">
+              <h3>图片去水印</h3>
+              <p class="hint">上传图片后，在下方用「涂抹」或「框选」标记水印区域，再点「去除水印」。支持撤销标记、重置与下载 PNG。</p>
+            </div>
+          </div>
           <label class="upload-drop" id="wmDrop">
             <input type="file" id="wmFile" accept="image/*" hidden />
-            <span class="upload-drop-icon">+</span>
-            <span>点击选择图片，或将图片拖到此处</span>
+            <span class="upload-drop-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>
+            </span>
+            <span class="upload-drop-title">点击选择图片，或将图片拖到此处</span>
+            <span class="upload-drop-sub">支持 JPG、PNG、WebP</span>
           </label>
-          <div id="wmSource" hidden>
+          <div class="wm-body" id="wmSource" hidden>
             <div class="wm-meta">
+              <span class="tool-source-tag">原图</span>
               <span id="wmName" class="tool-fname"></span>
               <span id="wmDim" class="tool-info"></span>
             </div>
@@ -501,6 +597,7 @@
                 <button type="button" class="wm-mode-btn" data-mode="rect">框选</button>
               </div>
               <label class="wm-brush" id="wmBrushWrap">笔刷 <input type="range" id="wmBrushSize" min="4" max="80" value="24" /><b id="wmBrushVal">24</b></label>
+              <span class="wm-toolbar-sep" aria-hidden="true"></span>
               <button type="button" class="btn btn-ghost btn-sm" id="wmUndo">撤销</button>
               <button type="button" class="btn btn-ghost btn-sm" id="wmClear">清除标记</button>
               <button type="button" class="btn btn-ghost btn-sm" id="wmReset">重置原图</button>
@@ -520,41 +617,91 @@
 
       <!-- 工具：视频格式转换 -->
       <section class="config-panel hidden" id="panel-video">
-        <div class="card">
-          <h3>视频格式转换</h3>
-          <p class="hint">转成 H.264 编码的 MP4（AAC 音频），并自动控制在 10MB 以内，可直接用于网页播放。宽高也能自己填：比如门牌媒体区是 800×400，按这个尺寸输出后播放就不会有黑边。</p>
-          <label class="upload-drop" id="videoDrop">
-            <input type="file" id="videoFile" accept="video/*" hidden />
-            <span class="upload-drop-icon">+</span>
-            <span>点击选择视频，或将视频拖到此处</span>
-          </label>
-          <div class="tool-source" id="videoSource" hidden>
-            <video id="videoSrcEl" muted playsinline></video>
-            <div class="tool-source-meta">
-              <div id="videoSrcName" class="tool-fname"></div>
-              <div id="videoSrcDim" class="tool-info"></div>
+        <div class="card tool-card">
+          <div class="tool-head">
+            <span class="tool-head-ic" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="M16 10l5-3v10l-5-3"/><path d="M8.5 9.5l3 2.5-3 2.5z"/></svg>
+            </span>
+            <div class="tool-head-tx">
+              <h3>视频格式转换</h3>
+              <p class="hint">转成 H.264 编码的 MP4（AAC 音频），并自动控制在 10MB 以内，可直接用于网页播放。宽高也能自己填：比如门牌媒体区是 800×400，按这个尺寸输出后播放就不会有黑边。</p>
             </div>
           </div>
+          <div class="tool-work">
+            <div class="tool-stage">
+              <label class="upload-drop" id="videoDrop">
+                <input type="file" id="videoFile" accept="video/*" hidden />
+                <span class="upload-drop-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>
+                </span>
+                <span class="upload-drop-title">点击选择视频，或将视频拖到此处</span>
+                <span class="upload-drop-sub">支持 MP4、MOV、WebM 等常见格式</span>
+              </label>
+              <div class="tool-source" id="videoSource" hidden>
+                <div class="tool-source-thumb is-video"><video id="videoSrcEl" muted playsinline></video></div>
+                <div class="tool-source-meta">
+                  <span class="tool-source-tag">原视频</span>
+                  <div id="videoSrcName" class="tool-fname"></div>
+                  <div id="videoSrcDim" class="tool-info"></div>
+                </div>
+              </div>
+              <p class="stage-tip">源视频比例和输出不一致时：<b>裁剪填满</b>会居中裁掉多余的边，画面铺满不留黑边；<b>完整留边</b>则整幅保留、两侧补黑。</p>
+            </div>
 
-          <div class="size-block">
-            <div class="size-head"><span>输出尺寸</span><span class="tool-info" id="videoOutInfo">-</span></div>
-            <div class="size-inputs">
-              <label>宽 <input type="number" id="videoW" min="16" max="4096" step="2" value="800" /> px</label>
-              <span class="size-x">×</span>
-              <label>高 <input type="number" id="videoH" min="16" max="4096" step="2" value="400" /> px</label>
-              <label class="size-lock"><input type="checkbox" id="videoLockRatio" /> 锁定源比例</label>
+            <div class="tool-settings">
+              <div class="tool-sec-head">
+                <h4>输出设置</h4>
+                <span class="tool-info" id="videoOutInfo">选择视频后显示</span>
+              </div>
+              <div class="dim-row">
+                <label class="dim-field">
+                  <span>宽度</span>
+                  <span class="dim-box"><input type="number" id="videoW" min="16" max="4096" step="2" value="800" /><i>px</i></span>
+                </label>
+                <span class="dim-times" aria-hidden="true">×</span>
+                <label class="dim-field">
+                  <span>高度</span>
+                  <span class="dim-box"><input type="number" id="videoH" min="16" max="4096" step="2" value="400" /><i>px</i></span>
+                </label>
+              </div>
+              <label class="size-lock"><input type="checkbox" id="videoLockRatio" /><span>锁定源比例</span></label>
+
+              <div class="preset-block">
+                <span class="preset-label">常用尺寸</span>
+                <div class="size-presets" id="videoPresets">
+                  <button type="button" data-w="800" data-h="400" class="size-preset active">
+                    <span class="preset-shape" style="--ar:2" aria-hidden="true"><i></i></span>
+                    <span class="preset-txt"><b>门牌媒体区</b><small>800 × 400</small></span>
+                  </button>
+                  <button type="button" data-w="800" data-h="450" class="size-preset">
+                    <span class="preset-shape" style="--ar:1.777" aria-hidden="true"><i></i></span>
+                    <span class="preset-txt"><b>竖版媒体</b><small>800 × 450</small></span>
+                  </button>
+                  <button type="button" data-w="1280" data-h="800" class="size-preset">
+                    <span class="preset-shape" style="--ar:1.6" aria-hidden="true"><i></i></span>
+                    <span class="preset-txt"><b>横屏</b><small>1280 × 800</small></span>
+                  </button>
+                  <button type="button" data-w="0" data-h="0" class="size-preset">
+                    <span class="preset-shape is-any" style="--ar:1" aria-hidden="true"><i></i></span>
+                    <span class="preset-txt"><b>保持原尺寸</b><small>不缩放，只转码</small></span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="preset-block">
+                <span class="preset-label">填充方式</span>
+                <div class="fit-options">
+                  <label class="fit-option">
+                    <input type="radio" name="videoFit" value="cover" checked />
+                    <span><b>裁剪填满</b><small>铺满画面，不留黑边</small></span>
+                  </label>
+                  <label class="fit-option">
+                    <input type="radio" name="videoFit" value="contain" />
+                    <span><b>完整留边</b><small>整幅保留，两侧补黑</small></span>
+                  </label>
+                </div>
+              </div>
             </div>
-            <div class="size-presets" id="videoPresets">
-              <button type="button" data-w="800" data-h="400" class="size-preset active">门牌媒体区 800×400</button>
-              <button type="button" data-w="800" data-h="450" class="size-preset">竖版媒体 800×450</button>
-              <button type="button" data-w="1280" data-h="800" class="size-preset">横屏 1280×800</button>
-              <button type="button" data-w="0" data-h="0" class="size-preset">保持原尺寸</button>
-            </div>
-            <div class="size-options">
-              <label class="size-mode"><input type="radio" name="videoFit" value="cover" checked /> 裁剪填满（无黑边）</label>
-              <label class="size-mode"><input type="radio" name="videoFit" value="contain" /> 完整留边（补黑边）</label>
-            </div>
-            <p class="hint size-hint">源视频比例和输出不一致时：裁剪填满会居中裁掉多余的边，画面铺满不留黑边；完整留边则整幅保留、两侧补黑。</p>
           </div>
 
           <div class="progress-wrap" id="videoProgressWrap" hidden>
@@ -703,28 +850,57 @@
       <!-- 素材工具 -->
       <section class="config-panel hidden page-full" id="panel-tools">
         <div class="page-scroll">
-          <div class="page-head">
-            <div class="page-title">
-              <h2>素材工具</h2>
-              <p>尺寸调整、去水印、视频转码三个小工具，处理完成自动记入下方处理记录。</p>
+          <div class="tools-wrap">
+            <div class="page-head tools-head">
+              <div class="page-title">
+                <h2>素材工具</h2>
+                <p>尺寸调整、去水印、视频转码三个小工具，处理完成自动记入下方处理记录。</p>
+              </div>
+              <span class="tools-privacy" title="图片和视频都在浏览器本地处理">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.4-3 8.3-7 10-4-1.7-7-5.6-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+                文件仅在本地处理
+              </span>
             </div>
-          </div>
-          <div class="subtabs" id="toolTabs">
-            <button type="button" class="active" data-tool="resize">图片尺寸调整</button>
-            <button type="button" data-tool="watermark">图片去水印</button>
-            <button type="button" data-tool="video">视频格式转换</button>
-          </div>
-          <div class="tool-host" id="toolHost"></div>
-          <div class="card tool-history">
-            <div class="card-head-inline">
-              <h3>处理记录</h3>
-              <span class="hint">最近 20 条，本机保存</span>
+
+            <div class="tool-switch" id="toolTabs" role="group" aria-label="选择工具">
+              <button type="button" class="active" data-tool="resize">
+                <span class="tool-switch-ic" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 15v5h-5M15 4h5v5M9 20H4v-5"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>
+                </span>
+                <span class="tool-switch-tx"><b>图片尺寸调整</b><small>改宽高、套用门牌尺寸</small></span>
+              </button>
+              <button type="button" data-tool="watermark">
+                <span class="tool-switch-ic" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M14.5 4.5l5 5-8.5 8.5H6l-2-2L14.5 4.5z"/><path d="M10 9l5 5"/></svg>
+                </span>
+                <span class="tool-switch-tx"><b>图片去水印</b><small>涂抹或框选，导出 PNG</small></span>
+              </button>
+              <button type="button" data-tool="video">
+                <span class="tool-switch-ic" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="M16 10l5-3v10l-5-3"/><path d="M8.5 9.5l3 2.5-3 2.5z"/></svg>
+                </span>
+                <span class="tool-switch-tx"><b>视频格式转换</b><small>按门牌尺寸裁切，无黑边</small></span>
+              </button>
             </div>
-            <table class="data-table">
-              <thead><tr><th style="width:150px">时间</th><th style="width:150px">工具</th><th>文件</th><th style="width:150px">结果</th></tr></thead>
-              <tbody id="toolHistoryRows"></tbody>
-            </table>
-            <div class="empty-state tight" id="toolHistoryEmpty" hidden>还没有处理记录</div>
+
+            <div class="tool-host" id="toolHost"></div>
+
+            <div class="card tool-history">
+              <div class="tool-history-head">
+                <div>
+                  <h3>处理记录</h3>
+                  <p class="hint">最近 20 条，保存在本机浏览器</p>
+                </div>
+              </div>
+              <table class="data-table">
+                <thead><tr><th style="width:170px">时间</th><th style="width:150px">工具</th><th>文件</th><th style="width:170px">结果</th></tr></thead>
+                <tbody id="toolHistoryRows"></tbody>
+              </table>
+              <div class="empty-state tight" id="toolHistoryEmpty" hidden>
+                <span>还没有处理记录</span>
+                <span>处理完成的图片和视频会记在这里</span>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -833,6 +1009,162 @@
         </div>
       </section>
 
+      <!-- 使用教程 -->
+      <section class="config-panel hidden page-full" id="panel-tutorial">
+        <div class="page-scroll tutorial-page">
+          <div class="page-head">
+            <div class="page-title">
+              <h2>使用教程</h2>
+              <p>从选场景、挑版式到导出成品，按下面的步骤操作就能做出一块电子门牌；点击任意示意图可以放大查看。</p>
+            </div>
+          </div>
+
+          <!-- 目录：点一下平滑滚到对应小节 -->
+          <div class="tut-toc" id="tutToc">
+            <button type="button" class="tut-toc-item active" data-tut-jump="start">快速开始</button>
+            <button type="button" class="tut-toc-item" data-tut-jump="wizard">五步制作</button>
+            <button type="button" class="tut-toc-item" data-tut-jump="free">自由编辑</button>
+            <button type="button" class="tut-toc-item" data-tut-jump="preview">预览与导出</button>
+            <button type="button" class="tut-toc-item" data-tut-jump="tools">素材库与工具</button>
+            <button type="button" class="tut-toc-item" data-tut-jump="admin">日志与账号</button>
+            <button type="button" class="tut-toc-item" data-tut-jump="faq">常见问题</button>
+          </div>
+
+          <div class="tut-sections">
+            <!-- 1 快速开始：左文右图 -->
+            <article class="card tut-sec tut-sec-split" id="tut-start">
+              <div class="tut-sec-text">
+                <h3><span class="tut-no">1</span>快速开始</h3>
+                <ol class="tut-steps">
+                  <li><b>登录系统：</b>打开系统地址，输入账号密码登录。首次使用由管理员在「账号管理」里建号。</li>
+                  <li><b>进入「模板制作」：</b>顶部导航默认就在这一页，左侧是参数面板，右侧是实时预览。</li>
+                  <li><b>先选场景：</b>预览上方一排场景标签——网吧电竞、餐饮包厢、酒店客房、办公室会议门牌、自由编辑，点一下就切换。每个场景的背景、版式和元素都分开保存，互不影响。</li>
+                  <li><b>按五步走完：</b>左侧顶部的步骤条会一步一步引导，每步改完点右下角「下一步」，最后一步点右下角「下载图片」保存 PNG，或点「存为门店模板」以后复用。</li>
+                </ol>
+                <div class="tut-tip">小提示：左侧面板和预览之间的竖条可以左右拖动，调宽面板更好操作；右上角可以随时退出登录。</div>
+              </div>
+              <figure class="tut-fig">
+                <img src="assets/tutorial/tut-main.jpg" width="1200" height="750" alt="模板制作主界面：顶部场景标签、左侧五步面板、右侧实时预览" loading="lazy" />
+                <figcaption>模板制作主界面：顶部选场景，左侧按五步调参数，右侧实时预览</figcaption>
+              </figure>
+            </article>
+
+            <!-- 2 五步制作流程：整行表格 + 5 张步骤示意图 -->
+            <article class="card tut-sec tut-sec-wide" id="tut-wizard">
+              <h3><span class="tut-no">2</span>五步制作流程</h3>
+              <table class="data-table tut-table">
+                <thead><tr><th style="width:130px">步骤</th><th>做什么</th></tr></thead>
+                <tbody>
+                  <tr><td><b>① 选择版式</b></td><td>在「布局模板」里点选缩略图，右上角可切竖屏 800×1280 / 横屏 1280×800。不同场景有各自的版式；想从空白画布开始，顶部场景切到「自由编辑」。</td></tr>
+                  <tr><td><b>② 配色与背景</b></td><td>「风格与配色」选主题色或自定义配色；「背景设置」可以开纯色 / 渐变，也可以勾「背景图」后点「打开素材库选背景」。整幅底图版式还能调底图的缩放、位移和不透明度。</td></tr>
+                  <tr><td><b>③ 填写内容</b></td><td>房间名可留空（留空时画布不显示房间名），副标题、机位号按需填写；在「配置行管理」里增删行，每行可挑图标、填标签和值。</td></tr>
+                  <tr><td><b>④ 微调排版</b></td><td>先点「装饰素材」按钮挑线条 / 纹理 / 机位牌 / 框框 / 纹样，再按需调字体、字号、字重、间距和文字颜色；也可以在预览里直接拖动元素位置。</td></tr>
+                  <tr><td><b>⑤ 生成素材</b></td><td>确认右侧预览后，点右下角「下载图片」把当前画布导出为 PNG（文件名自动取房间名 + 尺寸）；也可以点「存为门店模板」把当前版本存进「模板库」以后复用。</td></tr>
+                </tbody>
+              </table>
+              <div class="tut-stepstrip">
+                <figure class="tut-step"><img src="assets/tutorial/tut-step1.jpg" width="640" height="400" alt="第 1 步 选择版式界面" loading="lazy" /><figcaption>① 选择版式</figcaption></figure>
+                <figure class="tut-step"><img src="assets/tutorial/tut-step2.jpg" width="640" height="400" alt="第 2 步 配色与背景界面" loading="lazy" /><figcaption>② 配色与背景</figcaption></figure>
+                <figure class="tut-step"><img src="assets/tutorial/tut-step3.jpg" width="640" height="400" alt="第 3 步 填写内容界面" loading="lazy" /><figcaption>③ 填写内容</figcaption></figure>
+                <figure class="tut-step"><img src="assets/tutorial/tut-step4.jpg" width="640" height="400" alt="第 4 步 微调排版界面" loading="lazy" /><figcaption>④ 微调排版</figcaption></figure>
+                <figure class="tut-step"><img src="assets/tutorial/tut-step5.jpg" width="640" height="400" alt="第 5 步 生成素材界面" loading="lazy" /><figcaption>⑤ 生成素材</figcaption></figure>
+              </div>
+            </article>
+
+            <!-- 3 自由编辑：左图右文 -->
+            <article class="card tut-sec tut-sec-split tut-sec-rev" id="tut-free">
+              <div class="tut-sec-text">
+                <h3><span class="tut-no">3</span>自由编辑</h3>
+                <p class="tut-lead">顶部场景选「自由编辑」，左侧只保留一张「自由编辑」卡片，画布是一块空白画布（默认竖屏，右上角可切横屏），从零开始随心摆。</p>
+                <ul class="tut-list">
+                  <li><b>加元素：</b>点「文字 / 图标 / 图片 / 矩形」四个按钮任意一个——图标从图标素材库挑，图片从本地上传，矩形可调圆角与填充色。</li>
+                  <li><b>调位置：</b>在预览画布上直接拖动；选中元素后在左侧属性面板调坐标、大小、颜色、字号，或用预览里的「重置位置」恢复。</li>
+                  <li><b>改内容：</b>双击文字就地改字，双击空白处也能新增文字；选中元素按 Delete 删除。</li>
+                  <li><b>换画布底：</b>在「背景设置」里换纯色、渐变或背景图，素材库里所有背景图在自由编辑里都能用。</li>
+                </ul>
+                <div class="tut-tip">其他场景选了「空白（什么都不放）」或整幅底图版式时，左侧「布局模板」下方同样会出现「自由编辑」卡片，可以继续往画布上加元素。</div>
+              </div>
+              <figure class="tut-fig">
+                <img src="assets/tutorial/tut-free.jpg" width="1200" height="750" alt="自由编辑场景：左侧自由编辑卡片，右侧画布放置文字和矩形" loading="lazy" />
+                <figcaption>自由编辑场景：点按钮加元素，画布上直接拖动、缩放</figcaption>
+              </figure>
+            </article>
+
+            <!-- 4 预览与导出：左文右双图 -->
+            <article class="card tut-sec tut-sec-split tut-sec-split-widefig" id="tut-preview">
+              <div class="tut-sec-text">
+                <h3><span class="tut-no">4</span>预览与导出</h3>
+                <ul class="tut-list">
+                  <li><b>实时预览：</b>左侧改任何参数，右侧画布立即更新；拖动「缩放」滑块可放大细看（20%～160%）。</li>
+                  <li><b>门牌边框：</b>点预览右上角「门牌边框」按钮，可在预览上显示 / 隐藏模拟的黑色设备外框，便于看装上墙后的效果；边框只影响预览，不会导进图片。</li>
+                  <li><b>全屏显示：</b>点「全屏显示」把预览铺满屏幕给客户看效果，按 Esc 或再点一次退出，退出后自动恢复原来的缩放。</li>
+                  <li><b>导出尺寸：</b>导出按当前画布方向出图——竖屏 800×1280、横屏 1280×800，与预览完全一致，播放时不会出现黑边。</li>
+                </ul>
+              </div>
+              <div class="tut-fig-stack">
+                <div class="tut-fig-pair">
+                  <figure><img src="assets/tutorial/tut-preview-on.jpg" width="760" height="609" alt="预览显示门牌黑色边框，门牌边框按钮高亮" loading="lazy" /><figcaption>显示门牌边框（按钮高亮）</figcaption></figure>
+                  <figure><img src="assets/tutorial/tut-preview-off.jpg" width="760" height="609" alt="预览隐藏门牌黑色边框，门牌边框按钮取消高亮" loading="lazy" /><figcaption>隐藏门牌边框（按钮取消高亮）</figcaption></figure>
+                </div>
+                <p class="tut-fig-note">「门牌边框」只用于预览设备装框效果，不会画进导出的图片里。</p>
+              </div>
+            </article>
+
+            <!-- 5 素材库与素材工具：整行文字 + 两张并排大图 -->
+            <article class="card tut-sec tut-sec-wide" id="tut-tools">
+              <h3><span class="tut-no">5</span>素材库与素材工具</h3>
+              <ul class="tut-list">
+                <li><b>素材库（右侧抽屉）：</b>在「背景设置」点「打开素材库选背景」或第 4 步「装饰素材」点分类按钮，会从右侧滑出素材抽屉：支持上传、删除、搜索，点一张立即应用到当前画布。</li>
+                <li><b>素材工具：</b>提供「图片尺寸调整」「图片去水印」「视频格式转换」三个小工具。尺寸调整可以自己填目标宽高，勾选锁定原图比例；视频转换可按模板尺寸（如 800×400）裁切输出，播放时不留黑边。处理记录自动保存在下方列表。</li>
+                <li><b>场景素材：</b>线条、纹理、机位牌、框框、纹样按场景显示，可拖动缩放、改颜色。</li>
+              </ul>
+              <div class="tut-wide-pair">
+                <figure>
+                  <img src="assets/tutorial/tut-library.jpg" width="1200" height="750" alt="素材抽屉：背景图片库，网格展示素材缩略图" loading="lazy" />
+                  <figcaption>素材抽屉：从右侧滑出，大图网格 + 搜索，点一下立即应用</figcaption>
+                </figure>
+                <figure>
+                  <img src="assets/tutorial/tut-tools.jpg" width="1200" height="750" alt="素材工具页：图片尺寸调整，可自定义宽高" loading="lazy" />
+                  <figcaption>素材工具：图片尺寸调整可自己填宽高，另有去水印、视频格式转换</figcaption>
+                </figure>
+              </div>
+            </article>
+
+            <!-- 6 操作日志与账号管理：整行文字 + 两张并排大图 -->
+            <article class="card tut-sec tut-sec-wide" id="tut-admin">
+              <h3><span class="tut-no">6</span>操作日志与账号管理</h3>
+              <ul class="tut-list">
+                <li><b>操作日志：</b>记录谁在什么时候做了什么，可按模块、结果、日期区间和关键词筛选，支持导出 CSV、清理 90 天前记录。</li>
+                <li><b>日志开关：</b>管理员可在「操作日志」页右上角打开或关闭日志总开关；关闭后所有人操作都不再记录，页面顶部会出现提示条。</li>
+                <li><b>账号管理：</b>管理员可新建账号、修改姓名 / 角色、停用启用、重置密码。三档角色：管理员（全部权限）、设计员（制作门牌、存模板、用工具）、查看者（只读查看模板与素材）。</li>
+                <li><b>安全：</b>密码加盐哈希存储，连续输错 5 次锁定 10 分钟；停用账号立即无法登录。</li>
+              </ul>
+              <div class="tut-wide-pair">
+                <figure>
+                  <img src="assets/tutorial/tut-logs.jpg" width="1200" height="750" alt="操作日志页：右上角为日志总开关，下方为日志表格与筛选栏" loading="lazy" />
+                  <figcaption>操作日志：右上角是日志总开关（管理员可操作），支持筛选与导出 CSV</figcaption>
+                </figure>
+                <figure>
+                  <img src="assets/tutorial/tut-accounts.jpg" width="1200" height="750" alt="账号管理页：账号列表与角色权限表" loading="lazy" />
+                  <figcaption>账号管理：新建账号、改角色、停用启用、重置密码</figcaption>
+                </figure>
+              </div>
+            </article>
+
+            <!-- 7 常见问题 -->
+            <article class="card tut-sec tut-sec-wide" id="tut-faq">
+              <h3><span class="tut-no">7</span>常见问题</h3>
+              <div class="tut-faq-grid">
+                <div class="tut-qa"><h4>房间名可以不填吗？</h4><p>可以。第 3 步的房间名称是选填项，留空后画布标题会留白、不会拦截下一步，仍可正常下载图片；想补上时随时回来填写即可。</p></div>
+                <div class="tut-qa"><h4>换了场景，之前的版式怎么不见了？</h4><p>每个场景的参数独立保存，切回原场景会自动恢复上次的版式和内容。</p></div>
+                <div class="tut-qa"><h4>预览是黑边 / 导出图片有黑边？</h4><p>检查画布方向是否与设备一致（竖屏 800×1280、横屏 1280×800），视频请用「素材工具 → 视频格式转换」按模板尺寸重新输出。</p></div>
+                <div class="tut-qa"><h4>局域网其他电脑访问不了？</h4><p>确认其他电脑和本机在同一局域网，并用本机的局域网地址（如 http://192.168.1.198:8088）访问；账号由管理员统一创建。</p></div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
       <!-- 面板宽度拖拽手柄 -->
       <div class="panel-resizer" id="panelResizer" title="拖动调整左侧面板宽度"></div>
 
@@ -843,6 +1175,8 @@
           <h3>实时预览</h3>
           <div class="preview-tools">
             <label class="zoom-ctrl">缩放 <input type="range" id="previewZoom" min="20" max="160" value="45" /><b id="previewZoomVal">45%</b></label>
+            <button class="btn btn-outline btn-sm preview-toggle" id="previewBezel" type="button" aria-pressed="true" title="显示/隐藏门牌黑色边框（仅预览，不影响导出图片）">门牌边框</button>
+            <button class="btn btn-outline btn-sm preview-toggle" id="previewFullscreen" type="button" title="全屏查看预览">全屏显示</button>
             <button class="btn btn-outline btn-sm" id="resetOffset" type="button">重置位置</button>
           </div>
         </div>
@@ -876,8 +1210,8 @@
   </main>
 
   <script src="js/dp-core.js?v=20261217b"></script>
-  <script type="module" src="js/app.js?v=20261218a"></script>
-  <script type="module" src="js/dp-pages.js?v=20261218a"></script>
+  <script type="module" src="js/app.js?v=20261221e"></script>
+  <script type="module" src="js/dp-pages.js?v=20261221b"></script>
 
   <!-- 布局选择界面（缩略图画廊） -->
   <div id="layoutModal" class="modal-mask" hidden>
