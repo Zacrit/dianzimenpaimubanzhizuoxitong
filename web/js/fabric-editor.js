@@ -1873,11 +1873,12 @@ export function createFabricEditor({ hostEl, stageEl, onCommit, onEditText, onMe
   }
 
   /**
-   * 导出当前布局原始尺寸 PNG（竖屏 800×1280 / 横屏 1280×800）。
-   * 导出前临时隐藏预览占位提示（_ph）并复位视口变换，导出后原样恢复，保证所见即所得。
-   * @returns {Promise<Blob>} PNG 文件
+   * 导出当前布局原始尺寸 PNG 数据（竖屏 800×1280 / 横屏 1280×800）。
+   * 用于「单独显示」的独立预览窗口实时同步，以及导出下载前的截图。
+   * 临时隐藏预览占位提示（_ph）并复位视口变换，完成后原样恢复，保证所见即所得。
+   * @returns {Promise<string>} PNG dataURL
    */
-  async function exportBlob() {
+  async function snapshotDataURL() {
     if (!canvas) throw new Error('预览尚未初始化')
     if (currentConfig) await ensureFont(currentConfig.typography.fontFamily)
     // 预览是按显示比例栅格化的：导出前把后端缓冲临时提到设计尺寸（css 尺寸不动，界面不闪），
@@ -1891,6 +1892,15 @@ export function createFabricEditor({ hostEl, stageEl, onCommit, onEditText, onMe
     const url = canvas.toDataURL({ format: 'png', multiplier: 1, left: 0, top: 0, width: size.w, height: size.h })
     phs.forEach((o) => o.set('visible', true))
     applyZoom()
+    return url
+  }
+
+  /**
+   * 导出当前布局原始尺寸 PNG（竖屏 800×1280 / 横屏 1280×800）。
+   * @returns {Promise<Blob>} PNG 文件
+   */
+  async function exportBlob() {
+    const url = await snapshotDataURL()
     const blob = await (await fetch(url)).blob()
     return blob
   }
@@ -1898,6 +1908,7 @@ export function createFabricEditor({ hostEl, stageEl, onCommit, onEditText, onMe
   return {
     render,
     exportBlob,
+    snapshotDataURL,
     setZoom(pct) { previewPct = pct; applyZoom() },
     refresh: applyZoom,
     getCanvas: () => canvas,

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>实时预览 · 电子门牌模板制作系统</title>
+  <link rel="stylesheet" href="css/preview-window.css?v=20261218a" />
+</head>
+<body class="pv-body">
+  <div class="pv-shell">
+    <header class="pv-bar">
+      <div class="pv-title">
+        <span class="pv-live-dot" aria-hidden="true"></span>
+        <div class="pv-title-tx">
+          <b>实时预览</b>
+          <small id="pvLayout">等待编辑窗口同步…</small>
+        </div>
+      </div>
+      <div class="pv-tools">
+        <label class="pv-zoom">缩放 <input type="range" id="pvZoom" min="20" max="160" value="45" /><b id="pvZoomVal">45%</b></label>
+        <button class="pv-btn is-on" id="pvBezel" type="button" aria-pressed="true" title="点击隐藏门牌黑色边框（仅预览）">门牌边框</button>
+        <button class="pv-btn" id="pvFs" type="button" title="全屏查看预览">全屏显示</button>
+      </div>
+    </header>
+
+    <main class="pv-stage" id="pvStage">
+      <div class="pv-empty" id="pvEmpty">
+        <span class="pv-spinner" aria-hidden="true"></span>
+        <b>等待主窗口同步预览…</b>
+        <small>请在「模板制作」里继续编辑，画面会自动更新到这里。</small>
+      </div>
+      <div class="pv-host" id="pvHost" hidden>
+        <img id="pvImg" alt="门牌实时预览" draggable="false" />
+      </div>
+    </main>
+
+    <footer class="pv-foot">
+      <span class="pv-size" id="pvSize">—</span>
+      <span class="pv-status" id="pvStatus">已连接编辑窗口</span>
+      <span class="pv-hint">关闭本窗口或点主界面「收回预览」可恢复</span>
+    </footer>
+  </div>
+  <script type="module" src="js/preview-window.js?v=20261218a"></script>
+</body>
+</html>

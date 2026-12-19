@@ -21,10 +21,13 @@ async function demux(file) {
   const tracks = {}
   let info = null
   const ready = new Promise((resolve, reject) => {
+    fileObj.onError = (e) => {
+      reject(new Error('视频解析失败：' + (e && e.message ? e.message : String(e))))
+    }
     fileObj.onReady = (i) => {
       info = i
       if (!i.videoTracks.length) {
-        reject(new Error('文件中未找到视频轨道，仅支持 MP4/MOV 容器'))
+        reject(new Error('文件中未找到视频轨道'))
         return
       }
       ;[...i.videoTracks, ...i.audioTracks].forEach((t) => {
@@ -85,9 +88,115 @@ function evenSide(v, fallback) {
   return capped % 2 === 0 ? capped : capped + 1
 }
 
-// 主转换流程，onProgress(ratio, text)
-// opts: { width, height, fit } —— width/height 为 0 时沿用源尺寸；fit = 'cover' | 'contain'
-export async function convertVideo(file, onProgress = () => {}, opts = {}) {
+// 分析单帧画面四条边上的纯黑条带宽度（返回采样画布像素的行列数）
+function scanFrameBars(data, w, h) {
+  const lum = (i) => 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]
+  const TH = 24
+  const rowMax = new Float32Array(h)
+  const colMax = new Float32Array(w)
+  for (let y = 0; y < h; y++) {
+    let rm = 0
+    const base = y * w * 4
+    for (let x = 0; x < w; x++) {
+      const l = lum(base + x * 4)
+      if (l > rm) rm = l
+      if (l > colMax[x]) colMax[x] = l
+    }
+    rowMax[y] = rm
+  }
+  let top = 0
+  while (top < h && rowMax[top] <= TH) top++
+  let bottom = 0
+  while (bottom < h && rowMax[h - 1 - bottom] <= TH) bottom++
+  let left = 0
+  while (left < w && colMax[left] <= TH) left++
+  let right = 0
+  while (right < w && colMax[w - 1 - right] <= TH) right++
+  if (top + bottom >= h || left + right >= w) return null
+  return { top, bottom, left, right }
+}
+
+// 用隐藏的 <video> 抽样几帧，检测源画面里本身烘焙进去的黑边（上下/左右信箱边）
+// 返回源像素裁剪框 { x, y, width, height }；没有明显黑边或检测失败时返回 null
+async function detectBakedBars(file, srcW, srcH) {
+  if (typeof document === 'undefined') return null
+  const url = URL.createObjectURL(file)
+  const video = document.createElement('video')
+  video.muted = true
+  video.playsInline = true
+  video.preload = 'auto'
+  video.src = url
+  try {
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('读取视频画面超时')), 5000)
+      video.onloadedmetadata = () => { clearTimeout(timer); resolve() }
+      video.onerror = () => { clearTimeout(timer); reject(new Error('无法预览视频画面')) }
+    })
+    const vw = video.videoWidth || srcW
+    const vh = video.videoHeight || srcH
+    if (!vw || !vh) return null
+    const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 1
+    const cw = Math.min(320, Math.max(64, vw))
+    const ch = Math.max(36, Math.round(cw * vh / vw))
+    const canvas = document.createElement('canvas')
+    canvas.width = cw
+    canvas.height = ch
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    if (!ctx) return null
+    const ratios = [0.15, 0.4, 0.65, 0.85]
+    const samples = []
+    for (const r of ratios) {
+      const target = Math.min(Math.max(0.05, r * duration), Math.max(0.05, duration - 0.05))
+      const ok = await new Promise((resolve) => {
+        let done = false
+        const finish = (v) => {
+          if (done) return
+          done = true
+          clearTimeout(timer)
+          video.removeEventListener('seeked', onSeeked)
+          resolve(v)
+        }
+        const onSeeked = () => finish(true)
+        const timer = setTimeout(() => finish(false), 1800)
+        video.addEventListener('seeked', onSeeked)
+        try { video.currentTime = target } catch (e) { finish(false) }
+      })
+      if (!ok) continue
+      try {
+        ctx.drawImage(video, 0, 0, cw, ch)
+        const data = ctx.getImageData(0, 0, cw, ch).data
+        const box = scanFrameBars(data, cw, ch)
+        if (box) samples.push(box)
+      } catch (e) { /* 忽略单帧分析失败 */ }
+    }
+    if (samples.length < 2) return null
+    const med = (arr) => {
+      const s = [...arr].sort((a, b) => a - b)
+      return s[Math.floor(s.length / 2)]
+    }
+    const top = med(samples.map((s) => s.top))
+    const bottom = med(samples.map((s) => s.bottom))
+    const left = med(samples.map((s) => s.left))
+    const right = med(samples.map((s) => s.right))
+    const sx = Math.min(vw - 16, Math.ceil((left * vw / cw) / 2) * 2)
+    const sy = Math.min(vh - 16, Math.ceil((top * vh / ch) / 2) * 2)
+    const ex = Math.max(sx + 16, Math.floor(((cw - right) * vw / cw) / 2) * 2)
+    const ey = Math.max(sy + 16, Math.floor(((ch - bottom) * vh / ch) / 2) * 2)
+    const width = ex - sx
+    const height = ey - sy
+    if (width < vw * 0.4 || height < vh * 0.4) return null
+    if (vw - width < 8 && vh - height < 8) return null
+    return { x: sx, y: sy, width, height }
+  } finally {
+    video.removeAttribute('src')
+    try { video.load() } catch (e) { /* ignore */ }
+    URL.revokeObjectURL(url)
+  }
+}
+
+// 主转换流程：优先浏览器本地 WebCodecs 转码，遇到 HEVC/H.265 等浏览器不支持的编码
+// 或非 MP4/MOV 容器时，自动改由后台本地 ffmpeg 转码服务（/api/tools/video/convert）处理。
+async function convertVideoNative(file, onProgress = () => {}, opts = {}) {
   onProgress(0.02, '读取并解封装…')
   await getMp4()
   const { tracks } = await demux(file)
@@ -100,23 +209,48 @@ export async function convertVideo(file, onProgress = () => {}, opts = {}) {
   const outWidth = opts.width > 0 ? evenSide(opts.width, srcWidth) : srcWidth
   const outHeight = opts.height > 0 ? evenSide(opts.height, srcHeight) : srcHeight
   const fit = opts.fit === 'contain' ? 'contain' : 'cover'
-  const needsScale = outWidth !== srcWidth || outHeight !== srcHeight
   const timescale = vInfo.timescale
   const durationSec = vInfo.duration / timescale
   const targetVideoBitrate = computeVideoBitrate(durationSec)
   const frameRate = vInfo.nb_samples / durationSec
 
+  // 先确认浏览器能解码该编码（HEVC 等不支持的格式尽早抛错，交给后台 ffmpeg）
+  const decoderConfig = {
+    codec: vInfo.codec,
+    codedWidth: srcWidth,
+    codedHeight: srcHeight,
+    description: videoDescription(videoTrack.samples[0])
+  }
+  if (typeof VideoDecoder === 'undefined' || typeof VideoEncoder === 'undefined') {
+    throw new Error('当前浏览器不支持 WebCodecs 视频转码')
+  }
+  const decoderOk = await isDecoderSupported(decoderConfig)
+  if (!decoderOk) {
+    const err = new Error(`当前浏览器不支持解码 ${codecLabel(vInfo.codec)}`)
+    err.code = 'CODEC_UNSUPPORTED'
+    throw err
+  }
+
+  // 目标尺寸与源尺寸不同时，抽样检测画面本身是否带着黑边（如 16:9 画布里嵌 2.46:1 画面）
+  const targetDiffers = outWidth !== srcWidth || outHeight !== srcHeight
+  let srcCrop = null
+  if (targetDiffers && opts.autoCrop !== false) {
+    onProgress(0.04, '检测画面是否自带黑边…')
+    srcCrop = await detectBakedBars(file, srcWidth, srcHeight).catch(() => null)
+  }
+  const needsScale = targetDiffers || !!srcCrop
+
   onProgress(
     0.06,
     needsScale
-      ? `时长 ${durationSec.toFixed(1)}s，输出 ${outWidth}×${outHeight}（${fit === 'cover' ? '裁剪填满' : '完整留边'}）`
+      ? `时长 ${durationSec.toFixed(1)}s，输出 ${outWidth}×${outHeight}（${fit === 'cover' ? '裁剪填满' : '完整留边'}${srcCrop ? '，已自动去除内嵌黑边' : ''}）`
       : `时长 ${durationSec.toFixed(1)}s，保持原始尺寸 ${outWidth}×${outHeight}`
   )
 
   const outCodec = await pickEncoderCodec(outWidth, outHeight)
   let muxer
 
-  // 需要改尺寸时，先把解码帧画到目标尺寸的画布，再编码
+  // 需要改尺寸或去除内嵌黑边时，先把解码帧画到目标尺寸的画布，再编码
   let scaleCanvas = null
   let scaleCtx = null
   if (needsScale) {
@@ -140,17 +274,25 @@ export async function convertVideo(file, onProgress = () => {}, opts = {}) {
         }
         const fw = frame.displayWidth || frame.codedWidth
         const fh = frame.displayHeight || frame.codedHeight
+        const sx = srcCrop ? Math.min(srcCrop.x, Math.max(0, fw - 2)) : 0
+        const sy = srcCrop ? Math.min(srcCrop.y, Math.max(0, fh - 2)) : 0
+        const sw = srcCrop ? Math.min(srcCrop.width, fw - sx) : fw
+        const sh = srcCrop ? Math.min(srcCrop.height, fh - sy) : fh
         const cover = fit === 'cover'
         const scale = cover
-          ? Math.max(outWidth / fw, outHeight / fh)
-          : Math.min(outWidth / fw, outHeight / fh)
-        const dw = Math.round(fw * scale)
-        const dh = Math.round(fh * scale)
+          ? Math.max(outWidth / sw, outHeight / sh)
+          : Math.min(outWidth / sw, outHeight / sh)
+        const dw = Math.round(sw * scale)
+        const dh = Math.round(sh * scale)
         if (!cover) {
           scaleCtx.fillStyle = '#000000'
           scaleCtx.fillRect(0, 0, outWidth, outHeight)
         }
-        scaleCtx.drawImage(frame, Math.round((outWidth - dw) / 2), Math.round((outHeight - dh) / 2), dw, dh)
+        scaleCtx.drawImage(
+          frame,
+          sx, sy, sw, sh,
+          Math.round((outWidth - dw) / 2), Math.round((outHeight - dh) / 2), dw, dh
+        )
         const scaled = new VideoFrame(scaleCanvas, {
           timestamp: frame.timestamp,
           duration: frame.duration || undefined
@@ -165,12 +307,6 @@ export async function convertVideo(file, onProgress = () => {}, opts = {}) {
       throw e
     }
   })
-  const decoderConfig = {
-    codec: vInfo.codec,
-    codedWidth: srcWidth,
-    codedHeight: srcHeight,
-    description: videoDescription(videoTrack.samples[0])
-  }
   decoder.configure(decoderConfig)
 
   const encoder = new VideoEncoder({
@@ -181,14 +317,18 @@ export async function convertVideo(file, onProgress = () => {}, opts = {}) {
       throw e
     }
   })
-  encoder.configure({
+  const encoderConfig = {
     codec: outCodec,
     width: outWidth,
     height: outHeight,
     bitrate: targetVideoBitrate,
     framerate: frameRate,
     avc: { format: 'avc' }
-  })
+  }
+  if (!(await isEncoderSupported(encoderConfig))) {
+    throw new Error('当前浏览器不支持 H.264 视频编码')
+  }
+  encoder.configure(encoderConfig)
 
   // 先创建 muxer（moov 前置，网页边下边播）
   muxer = new mp4.Muxer({
@@ -276,6 +416,128 @@ export async function convertVideo(file, onProgress = () => {}, opts = {}) {
   onProgress(1, '封装完成')
   return new Blob([buffer], { type: 'video/mp4' })
 }
+
+async function isDecoderSupported(config) {
+  try {
+    if (typeof VideoDecoder === 'undefined' || !VideoDecoder.isConfigSupported) return false
+    const res = await VideoDecoder.isConfigSupported(config)
+    return !!(res && res.supported)
+  } catch (e) {
+    return false
+  }
+}
+
+async function isEncoderSupported(config) {
+  try {
+    if (typeof VideoEncoder === 'undefined' || !VideoEncoder.isConfigSupported) return false
+    const res = await VideoEncoder.isConfigSupported(config)
+    return !!(res && res.supported)
+  } catch (e) {
+    return false
+  }
+}
+
+function codecLabel(codec) {
+  const c = String(codec || '').toLowerCase()
+  if (c.startsWith('hvc1') || c.startsWith('hev1') || c.includes('hevc') || c.includes('h265')) return 'HEVC/H.265'
+  if (c.startsWith('avc1') || c.includes('avc')) return 'H.264'
+  if (c.startsWith('vp09') || c.includes('vp9')) return 'VP9'
+  if (c.startsWith('av01') || c.includes('av1')) return 'AV1'
+  return codec || '未知编码'
+}
+
+function fileToDataUrl(file, onRatio = () => {}) {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader()
+    fr.onprogress = (e) => {
+      if (e.lengthComputable && e.total > 0) onRatio(e.loaded / e.total)
+    }
+    fr.onload = () => resolve(String(fr.result || ''))
+    fr.onerror = () => reject(new Error('读取视频文件失败'))
+    fr.onabort = () => reject(new Error('读取视频已取消'))
+    fr.readAsDataURL(file)
+  })
+}
+
+// 判断是否为 MP4/MOV 等 ISO BMFF 容器（只有这类文件浏览器本地 mp4box 才能解封装）
+async function isIsoBmffFile(file) {
+  try {
+    const head = new Uint8Array(await file.slice(0, 12).arrayBuffer())
+    if (head.length < 8) return false
+    const box = String.fromCharCode(head[4], head[5], head[6], head[7])
+    return ['ftyp', 'moov', 'mdat', 'wide', 'free', 'skip'].includes(box)
+  } catch (e) {
+    return false
+  }
+}
+
+// 后台本地 ffmpeg 转码（兼容 HEVC/H.265、WebM 等浏览器 WebCodecs 不支持的格式）
+async function convertViaServer(file, opts = {}, onProgress = () => {}, startText) {
+  onProgress(0.08, startText || '浏览器无法直接解码该视频，切换本地转码服务…')
+  const dataUrl = await fileToDataUrl(file, (ratio) => {
+    onProgress(0.08 + 0.18 * ratio, `读取视频文件 ${Math.round(ratio * 100)}%`)
+  })
+  const width = Number(opts.width) || 0
+  const height = Number(opts.height) || 0
+  const fit = opts.fit === 'contain' ? 'contain' : 'cover'
+  onProgress(0.28, '本地转码服务正在转换（H.264 / AAC）…')
+  let tick = 0.28
+  const timer = setInterval(() => {
+    tick = Math.min(0.9, tick + 0.02)
+    onProgress(tick, '本地转码服务正在转换（H.264 / AAC）…')
+  }, 700)
+  let resp
+  try {
+    resp = await fetch('/api/tools/video/convert', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        video: dataUrl,
+        fileName: file.name || 'input.mp4',
+        width,
+        height,
+        fit
+      })
+    })
+  } catch (e) {
+    clearInterval(timer)
+    throw new Error('无法连接本地转码服务，请确认后台服务（serve-web）已启动')
+  }
+  clearInterval(timer)
+  let data = null
+  try { data = await resp.json() } catch (e) { data = null }
+  if (!resp.ok || !data || !data.ok) {
+    throw new Error((data && data.msg) || `本地转码服务转换失败（HTTP ${resp.status}）`)
+  }
+  onProgress(0.95, '正在接收转换结果…')
+  const blob = await (await fetch(data.dataUrl)).blob()
+  onProgress(1, '封装完成')
+  return blob
+}
+
+// 主转换流程，onProgress(ratio, text)
+// opts: { width, height, fit } —— width/height 为 0 时沿用源尺寸；fit = 'cover' | 'contain'
+export async function convertVideo(file, onProgress = () => {}, opts = {}) {
+  if (!(await isIsoBmffFile(file))) {
+    try {
+      return await convertViaServer(file, opts, onProgress, '正在使用本地转码服务处理该视频格式…')
+    } catch (srvErr) {
+      throw new Error(srvErr && srvErr.message ? srvErr.message : String(srvErr))
+    }
+  }
+  try {
+    return await convertVideoNative(file, onProgress, opts)
+  } catch (err) {
+    console.warn('浏览器本地转码不可用，改用本地转码服务：', err)
+    try {
+      return await convertViaServer(file, opts, onProgress)
+    } catch (srvErr) {
+      const msg = srvErr && srvErr.message ? srvErr.message : String(srvErr)
+      throw new Error(msg)
+    }
+  }
+}
+
 export function setupVideoTool() {
   const fileInput = document.getElementById('videoFile')
   const drop = document.getElementById('videoDrop')
@@ -293,6 +555,7 @@ export function setupVideoTool() {
   const hInput = document.getElementById('videoH')
   const lockRatio = document.getElementById('videoLockRatio')
   const presets = document.getElementById('videoPresets')
+  const mediaPresetBtn = document.getElementById('videoPresetMedia')
   const outInfo = document.getElementById('videoOutInfo')
   if (!fileInput || !runBtn) return
 
@@ -301,6 +564,45 @@ export function setupVideoTool() {
   let objectUrl = null
   let srcW = 0
   let srcH = 0
+
+  // 「竖屏视频媒体区」预设（默认 800×438）跟随竖屏模板当前媒体区宽高：
+  // 如果用户把媒体区高度调成了别的值，转换时也要输出同样的尺寸，否则
+  // contain 显示会在媒体区上下补黑边。横屏模板不覆盖这个预设，横屏直接用
+  // 固定的「横屏视频媒体区 438×800」预设。
+  function templateMediaBox() {
+    const box = window.DP_APP && typeof window.DP_APP.getMediaBox === 'function'
+      ? window.DP_APP.getMediaBox()
+      : null
+    if (!box || box.landscape) return null
+    const bw = Math.round(Number(box.width) || 0)
+    const bh = Math.round(Number(box.height) || 0)
+    if (bw < 16 || bh < 16) return null
+    return { w: bw % 2 ? bw + 1 : bw, h: bh % 2 ? bh + 1 : bh }
+  }
+
+  function syncMediaPreset(applyIfActive) {
+    if (!mediaPresetBtn) return
+    const box = templateMediaBox() || { w: 800, h: 438 }
+    mediaPresetBtn.dataset.w = String(box.w)
+    mediaPresetBtn.dataset.h = String(box.h)
+    const small = mediaPresetBtn.querySelector('small')
+    if (small) small.textContent = `${box.w} × ${box.h}`
+    const shape = mediaPresetBtn.querySelector('.preset-shape')
+    if (shape) shape.style.setProperty('--ar', String(box.w / box.h))
+    mediaPresetBtn.title = `竖屏视频媒体区 ${box.w}×${box.h}`
+    if (applyIfActive && mediaPresetBtn.classList.contains('active')) {
+      wInput.value = box.w
+      hInput.value = box.h
+      if (lockRatio) lockRatio.checked = false
+      updateOutInfo()
+      setActivePreset()
+    }
+  }
+
+  // 每次点进「视频转换」标签时同步一次当前模板媒体区
+  const videoTabBtn = document.querySelector('#toolTabs [data-tool="video"]')
+  if (videoTabBtn) videoTabBtn.addEventListener('click', () => syncMediaPreset(true))
+  syncMediaPreset(false)
 
   const fitMode = () => {
     const r = document.querySelector('input[name="videoFit"]:checked')

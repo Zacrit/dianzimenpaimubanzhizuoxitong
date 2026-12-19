@@ -4,11 +4,11 @@ import { THEMES, resolveTheme } from './themes.js?v=20261127h'
 import { HARDWARE_ICONS, hardwareIconSvg } from './hardware-icons.js?v=20261127h'
 import { openIconLibrary } from './icon-library.js?v=20261127h'
 import { DEFAULT_CONFIG, SCENES, MODES, STATUS_SEMANTICS, defaultOffsets } from './state.js?v=20261220a'
-import { createFabricEditor, renderLayoutThumb, texturePreviewDataUrl } from './fabric-editor.js?v=20261218a'
+import { createFabricEditor, renderLayoutThumb, texturePreviewDataUrl } from './fabric-editor.js?v=20261218b'
 import { getBackgrounds, getBackgroundsFor, findBackgroundByFile, addCustomBackground, removeBackground, processBackgroundImage } from './backgrounds.js?v=20261220a'
 import { setupImageTool } from './image-tool.js?v=20261221b'
 import { setupWatermarkTool } from './watermark-tool.js?v=20261127h'
-import { setupVideoTool } from './video-tool.js?v=20261221b'
+import { setupVideoTool } from './video-tool.js?v=20261221g'
 import { setupComputerCleaner } from './computer-cleaner.js?v=20261127h'
 import { buildChildList, buildTemplatePayload, pushOfficialTemplate, exportTemplateImages, uploadImage } from './esl-template.js?v=20261127h'
 import { generateImage, waitMs } from './pollinations.js?v=20261127h'
@@ -2009,6 +2009,9 @@ if (previewBezelBtn) {
     try { localStorage.setItem(BEZEL_KEY, bezelOn ? '1' : '0') } catch (e) { /* ignore */ }
     applyPreviewBezel()
     if (fsActive) fitFullscreenZoom()
+    if (previewWindowOpen()) {
+      try { previewWin.postMessage({ type: PV_MSG_BEZEL, on: bezelOn }, location.origin) } catch (e) { /* ignore */ }
+    }
   })
 }
 
@@ -2103,6 +2106,150 @@ document.addEventListener('keydown', (e) => {
 })
 window.addEventListener('resize', () => { if (fsActive) fitFullscreenZoom() })
 
+/* ============ 预览：单独显示（独立窗口实时同步） ============ */
+const previewDetachBtn = document.getElementById('previewDetach')
+const detachedBanner = document.getElementById('detachedBanner')
+const detachDockBtn = document.getElementById('detachDockBtn')
+const PV_MSG_STATE = 'dp-preview-state'
+const PV_MSG_READY = 'dp-preview-ready'
+const PV_MSG_CLOSED = 'dp-preview-closed'
+const PV_MSG_BEZEL = 'dp-preview-bezel'
+let previewWin = null
+let detachPollTimer = 0
+let pvSyncTimer = 0
+let pvSyncBusy = false
+let pvSyncQueued = false
+let pvRenderRev = 0
+
+function previewWindowOpen() {
+  return !!(previewWin && !previewWin.closed)
+}
+
+function updateDetachUI() {
+  const on = previewWindowOpen()
+  const ws = document.querySelector('.workspace')
+  if (ws) ws.classList.toggle('preview-detached', on)
+  if (detachedBanner) detachedBanner.hidden = !on
+  if (previewDetachBtn) {
+    previewDetachBtn.classList.toggle('is-on', on)
+    previewDetachBtn.textContent = on ? '收回预览' : '单独显示'
+    previewDetachBtn.title = on ? '把预览收回左侧编辑区' : '把预览放到独立窗口显示，编辑区自动铺开'
+  }
+}
+
+function schedulePreviewWindowSync(delay = 120) {
+  if (!previewWindowOpen()) return
+  if (pvSyncTimer) clearTimeout(pvSyncTimer)
+  pvSyncTimer = setTimeout(() => {
+    pvSyncTimer = 0
+    syncPreviewWindow()
+  }, delay)
+}
+
+async function syncPreviewWindow() {
+  if (!previewWindowOpen()) return
+  if (pvSyncBusy) { pvSyncQueued = true; return }
+  pvSyncBusy = true
+  const rev = pvRenderRev
+  try {
+    const dataUrl = await fabricEditor.snapshotDataURL()
+    if (!previewWindowOpen()) return
+    const sz = (fabricEditor.getSize && fabricEditor.getSize()) || canvasSizeOf(config.layout)
+    const scene = SCENES.find((s) => s.id === currentScene)
+    const layout = LAYOUT_OPTIONS.find((l) => l.id === config.layout)
+    const label = [scene && scene.name, layout && layout.name].filter(Boolean).join(' · ')
+    previewWin.postMessage({ type: PV_MSG_STATE, dataUrl, w: sz.w, h: sz.h, label }, location.origin)
+  } catch (err) {
+    console.warn('独立预览同步失败：', err)
+  } finally {
+    pvSyncBusy = false
+    if (pvRenderRev !== rev) pvSyncQueued = true
+    if (pvSyncQueued) {
+      pvSyncQueued = false
+      schedulePreviewWindowSync(60)
+    }
+  }
+}
+
+function openDetachedPreview() {
+  if (previewWindowOpen()) {
+    try { previewWin.focus() } catch (e) { /* ignore */ }
+    return
+  }
+  if (fsActive) leavePreviewFullscreen()
+  const availW = Math.max(480, screen.availWidth || 1280)
+  const availH = Math.max(600, screen.availHeight || 800)
+  const w = Math.min(760, availW - 60)
+  const h = Math.min(960, availH - 80)
+  const left = Math.round((screen.availLeft || 0) + Math.max(0, (availW - w) / 2))
+  const top = Math.round((screen.availTop || 0) + Math.max(0, (availH - h) / 2))
+  const url = new URL('preview-window.html', location.href).href
+  let win = null
+  try {
+    win = window.open(url, 'dpPreviewWindow', `popup=yes,width=${w},height=${h},left=${left},top=${top},resizable=yes,scrollbars=no,menubar=no,toolbar=no,location=no,status=no`)
+  } catch (e) {
+    win = null
+  }
+  if (!win) {
+    alert('浏览器拦截了独立预览窗口，请允许本网站弹出窗口后重试。')
+    return
+  }
+  previewWin = win
+  try { previewWin.focus() } catch (e) { /* ignore */ }
+  updateDetachUI()
+  if (detachPollTimer) clearInterval(detachPollTimer)
+  detachPollTimer = setInterval(() => {
+    if (!previewWin || previewWin.closed) dockDetachedPreview(true)
+  }, 500)
+  log('预览已单独显示在独立窗口，左侧编辑区已自动铺开')
+  setTimeout(() => { if (previewWindowOpen()) syncPreviewWindow() }, 220)
+}
+
+function dockDetachedPreview(fromClosed) {
+  if (pvSyncTimer) { clearTimeout(pvSyncTimer); pvSyncTimer = 0 }
+  pvSyncQueued = false
+  if (detachPollTimer) { clearInterval(detachPollTimer); detachPollTimer = 0 }
+  const win = previewWin
+  const had = !!win
+  previewWin = null
+  if (!fromClosed && win && !win.closed) {
+    try { win.close() } catch (e) { /* ignore */ }
+  }
+  updateDetachUI()
+  if (had) {
+    requestAnimationFrame(() => {
+      try { fabricEditor.refresh() } catch (e) { /* ignore */ }
+      if (bezelOn) syncBezelThickness()
+    })
+    log('预览已收回左侧编辑区')
+  }
+}
+
+if (previewDetachBtn) {
+  previewDetachBtn.addEventListener('click', () => {
+    if (previewWindowOpen()) dockDetachedPreview(false)
+    else openDetachedPreview()
+  })
+}
+if (detachDockBtn) {
+  detachDockBtn.addEventListener('click', () => dockDetachedPreview(false))
+}
+window.addEventListener('message', (e) => {
+  if (e.origin !== location.origin) return
+  if (e.source && previewWin && e.source !== previewWin) return
+  const d = e.data || {}
+  if (d.type === PV_MSG_READY) {
+    if (previewWindowOpen()) syncPreviewWindow()
+  } else if (d.type === PV_MSG_CLOSED) {
+    if (previewWin) dockDetachedPreview(true)
+  }
+})
+window.addEventListener('beforeunload', () => {
+  if (previewWindowOpen()) {
+    try { previewWin.postMessage({ type: PV_MSG_CLOSED }, location.origin) } catch (e) { /* ignore */ }
+  }
+})
+
 /* ============ 渲染 ============ */
 function scheduleRender() {
   if (currentMode !== 'local') return
@@ -2128,6 +2275,8 @@ async function renderNow() {
 async function doRender() {
   try {
     await fabricEditor.render(config)
+    pvRenderRev++
+    if (previewWindowOpen()) schedulePreviewWindowSync(80)
   } catch (err) {
     log('渲染失败：' + (err.message || String(err)))
     console.error(err)
@@ -2700,6 +2849,7 @@ function switchView(page) {
   const workspaceEl = document.querySelector('.workspace')
   const topbar = document.getElementById('topbar')
   const wizardBar = document.getElementById('wizardBar')
+  if (page !== 'template' && page !== 'library' && previewWindowOpen()) dockDetachedPreview(false)
   document.querySelectorAll(
     '#panel-local,#panel-compose,#panel-library,#panel-templates,#panel-tools,#panel-logs,#panel-accounts,#panel-tutorial,' +
     '#panel-resize,#panel-watermark,#panel-video,.preview-panel'
@@ -3763,6 +3913,12 @@ window.DP_APP = {
   getConfig: () => structuredClone(config),
   getScene: () => currentScene,
   getPage: () => currentPage,
+  /* 当前模板的媒体区宽高（默认 800×438），供素材工具同步输出尺寸 */
+  getMediaBox: () => ({
+    width: Number(config.media && config.media.width) || 800,
+    height: Number(config.media && config.media.height) || 438,
+    landscape: isLandscapeLayout(config.layout)
+  }),
   /* 套用一套模板配置：布局 / 主题 / 内容 / 排版全部覆盖 */
   applyConfig(cfg) {
     if (!cfg || typeof cfg !== 'object') return

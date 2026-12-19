@@ -11,7 +11,10 @@ import {
   MAX_SIZE_BYTES,
   DEFAULT_AUDIO_BITRATE,
   computeVideoBitrate,
+  normalizeTargetSide,
+  buildVideoFilter,
   buildFfmpegArgs,
+  detectBlackBars,
   getFfmpegPath,
   probeDuration,
   convertVideo
@@ -44,6 +47,96 @@ test('buildFfmpegArgs 使用 libx264 与 aac 并输出 mp4', () => {
   assert.ok(args.includes('aac'))
   assert.equal(args[args.length - 1], 'out.mp4')
   assert.ok(args.includes('+faststart'))
+})
+
+test('normalizeTargetSide 统一为偶数并限制在 16-4096', () => {
+  assert.equal(normalizeTargetSide(0), 0)
+  assert.equal(normalizeTargetSide(801), 802)
+  assert.equal(normalizeTargetSide(8), 16)
+  assert.equal(normalizeTargetSide(5000), 4096)
+})
+
+test('buildVideoFilter 支持 cover 裁剪与 contain 补黑', () => {
+  const cover = buildVideoFilter({ width: 800, height: 400, fit: 'cover' })
+  assert.match(cover, /scale=800:400:force_original_aspect_ratio=increase/)
+  assert.match(cover, /crop=800:400/)
+  const contain = buildVideoFilter({ width: 800, height: 400, fit: 'contain' })
+  assert.match(contain, /scale=800:400:force_original_aspect_ratio=decrease/)
+  assert.match(contain, /pad=800:400/)
+  assert.equal(buildVideoFilter({ width: 0, height: 0 }), '')
+})
+
+test('buildFfmpegArgs 带目标尺寸时加入缩放滤镜', () => {
+  const args = buildFfmpegArgs('in.mov', 'out.mp4', {
+    videoBitrate: 1_000_000,
+    width: 800,
+    height: 400,
+    fit: 'cover'
+  })
+  const idx = args.indexOf('-vf')
+  assert.ok(idx > 0)
+  assert.match(args[idx + 1], /scale=800:400.*crop=800:400/)
+  assert.ok(args.includes('libx264'))
+})
+
+test('端到端：HEVC 视频按 800×400 转成 H.264 MP4', async () => {
+  const ffmpeg = getFfmpegPath()
+  const src = join(tmpdir(), 'vc-hevc-src.mp4')
+  const out = join(tmpdir(), 'vc-hevc-out.mp4')
+
+  await execFile(ffmpeg, [
+    '-y',
+    '-f', 'lavfi', '-i', 'testsrc=size=640x360:rate=25',
+    '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=44100',
+    '-t', '2',
+    '-c:v', 'libx265', '-tag:v', 'hvc1', '-preset', 'ultrafast',
+    '-c:a', 'aac',
+    src
+  ])
+
+  await convertVideo(src, out, { width: 800, height: 400, fit: 'cover' })
+  const info = await new Promise((resolve) => {
+    execFile(ffmpeg, ['-i', out]).catch((e) => resolve(e.stderr || e.message))
+  })
+  assert.match(info, /Video:.*h264/)
+  assert.match(info, /800x400/)
+})
+
+test('buildVideoFilter 带 sourceCrop 时先裁掉内嵌黑边再缩放', () => {
+  const f = buildVideoFilter({ width: 800, height: 400, fit: 'cover', sourceCrop: { x: 0, y: 100, width: 1280, height: 520 } })
+  assert.match(f, /^crop=1280:520:0:100,/)
+  assert.match(f, /scale=800:400/)
+})
+
+test('端到端：自动识别并裁掉视频内嵌黑边后输出无黑边 800×400', async () => {
+  const ffmpeg = getFfmpegPath()
+  const src = join(tmpdir(), 'vc-bar-src.mp4')
+  const out = join(tmpdir(), 'vc-bar-out.mp4')
+  await execFile(ffmpeg, [
+    '-y',
+    '-f', 'lavfi', '-i', 'testsrc=size=640x360:rate=25',
+    '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=44100',
+    '-t', '2',
+    '-vf', 'pad=640:480:0:60:black',
+    '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
+    '-c:a', 'aac',
+    src
+  ])
+  const crop = await detectBlackBars(src)
+  assert.ok(crop, '应检测到内嵌黑边')
+  assert.equal(crop.width, 640)
+  assert.equal(crop.height, 360)
+  assert.equal(crop.y, 60)
+  await convertVideo(src, out, { width: 800, height: 400, fit: 'cover' })
+  const probe = await new Promise((resolve) => {
+    execFile(ffmpeg, ['-i', out, '-vf', 'cropdetect=24:2:0', '-t', '1', '-f', 'null', '-'])
+      .then((r) => resolve(r.stderr || ''))
+      .catch((e) => resolve(e.stderr || e.message || ''))
+  })
+  assert.match(probe, /800x400/)
+  const crops = [...probe.matchAll(/crop=(\d+):(\d+):(\d+):(\d+)/g)].map((m) => m[0])
+  assert.ok(crops.length > 0)
+  assert.equal(crops[crops.length - 1], 'crop=800:400:0:0')
 })
 
 test('getFfmpegPath 返回存在的 ffmpeg 可执行文件', () => {

@@ -18,7 +18,7 @@ const path = require('node:path')
 const crypto = require('node:crypto')
 const sharp = require('sharp')
 
-const MAX_BODY = 48 * 1024 * 1024
+const MAX_BODY = 84 * 1024 * 1024
 const MIN_SIDE = 16
 const MAX_SIDE = 8192
 const MAX_VIDEO_INPUT = 60 * 1024 * 1024
@@ -42,8 +42,8 @@ const TOOL_CATALOG = [
     name: 'video/convert',
     method: 'POST',
     path: '/api/tools/video/convert',
-    description: '视频格式转换：用 ffmpeg 转成 H.264 MP4 并压到 maxBytes 以内（默认 10MB）',
-    params: { video: 'base64 或 dataURL', fileName: '原文件名（用于判断容器扩展名，默认 input.mp4）', maxBytes: '大小上限（默认 10MB，最大 10MB）' }
+    description: '视频格式转换：用 ffmpeg 转成 H.264 MP4 并压到 maxBytes 以内（默认 10MB），可指定输出宽高与填充方式；指定宽高时会自动去除源画面自带黑边',
+    params: { video: 'base64 或 dataURL', fileName: '原文件名（用于判断容器扩展名，默认 input.mp4）', width: '可选：目标宽 16-4096', height: '可选：目标高 16-4096', fit: 'cover|contain（默认 cover）', maxBytes: '大小上限（默认 10MB，最大 10MB）' }
   },
   {
     name: 'poster/render',
@@ -193,9 +193,13 @@ async function toolVideo (body) {
   if (input.length > MAX_VIDEO_INPUT) {
     throw new Error(`视频过大（${(input.length / 1024 / 1024).toFixed(1)}MB，上限 ${MAX_VIDEO_INPUT / 1024 / 1024}MB）`)
   }
-  const { convertVideo, MAX_SIZE_BYTES } = await import('../src/video-convert.js')
+  const { convertVideo, MAX_SIZE_BYTES, normalizeTargetSide } = await import('../src/video-convert.js')
   const reqMax = Number(body.maxBytes)
   const maxBytes = Number.isFinite(reqMax) && reqMax > 0 ? Math.min(MAX_SIZE_BYTES, Math.max(200 * 1024, Math.round(reqMax))) : MAX_SIZE_BYTES
+  const width = normalizeTargetSide(body.width)
+  const height = normalizeTargetSide(body.height)
+  if ((width > 0) !== (height > 0)) throw new Error('width 和 height 需同时提供')
+  const fit = body.fit === 'contain' ? 'contain' : 'cover'
   const rawExt = path.extname(String(body.fileName || '')).toLowerCase()
   const ext = /^\.[a-z0-9]{2,5}$/.test(rawExt) ? rawExt : '.mp4'
   const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'dp-video-'))
@@ -207,12 +211,21 @@ async function toolVideo (body) {
       const mod = await import('../src/video-convert.js')
       return mod.probeDuration(inPath).catch(() => 0)
     })()
-    await convertVideo(inPath, outPath, { maxBytes, duration: duration || undefined })
+    await convertVideo(inPath, outPath, {
+      maxBytes,
+      duration: duration || undefined,
+      width: width || undefined,
+      height: height || undefined,
+      fit
+    })
     const out = await fsp.readFile(outPath)
     return {
       ok: true,
       mime: 'video/mp4',
       bytes: out.length,
+      width: width || 0,
+      height: height || 0,
+      fit,
       duration: Math.round(duration * 10) / 10,
       dataUrl: toDataUrl('video/mp4', out)
     }

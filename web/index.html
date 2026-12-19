@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>电子门牌模板制作系统</title>
   <link rel="stylesheet" href="css/style.css?v=20261220a" />
-  <link rel="stylesheet" href="css/modules.css?v=20261221f" />
+  <link rel="stylesheet" href="css/modules.css?v=20261221g" />
 </head>
 <body class="auth-pending">
   <header class="appbar">
@@ -41,6 +41,14 @@
     </header>
     <div class="wizard-bar" id="wizardBar">
       <ol class="steps" id="stepList"></ol>
+    </div>
+
+    <div class="detached-banner" id="detachedBanner" hidden>
+      <span class="detached-banner-ic" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+      </span>
+      <span>预览已在独立窗口显示，左侧编辑区已自动铺开，修改会实时同步过去。</span>
+      <button class="btn btn-outline btn-sm" id="detachDockBtn" type="button">收回预览</button>
     </div>
 
     <div class="workspace">
@@ -528,9 +536,9 @@
                     <span class="preset-shape" style="--ar:1.777" aria-hidden="true"><i></i></span>
                     <span class="preset-txt"><b>横版</b><small>1920 × 1080</small></span>
                   </button>
-                  <button type="button" data-w="800" data-h="400" class="size-preset">
-                    <span class="preset-shape" style="--ar:2" aria-hidden="true"><i></i></span>
-                    <span class="preset-txt"><b>媒体区</b><small>800 × 400</small></span>
+                  <button type="button" data-w="800" data-h="438" class="size-preset">
+                    <span class="preset-shape" style="--ar:1.826" aria-hidden="true"><i></i></span>
+                    <span class="preset-txt"><b>媒体区</b><small>800 × 438</small></span>
                   </button>
                 </div>
               </div>
@@ -624,7 +632,7 @@
             </span>
             <div class="tool-head-tx">
               <h3>视频格式转换</h3>
-              <p class="hint">转成 H.264 编码的 MP4（AAC 音频），并自动控制在 10MB 以内，可直接用于网页播放。宽高也能自己填：比如门牌媒体区是 800×400，按这个尺寸输出后播放就不会有黑边。</p>
+              <p class="hint">转成 H.264 编码的 MP4（AAC 音频），并自动控制在 10MB 以内，可直接用于网页播放。宽高也能自己填：「竖屏视频媒体区」默认 800×438（使用竖屏模板时会自动读取当前模板媒体区宽高），「横屏视频媒体区」为 438×800；按对应尺寸输出后放进模板正好铺满、不会出现黑边。源画面自带黑边（上下/左右信箱边）会自动识别并裁掉；浏览器不支持的编码（如 HEVC/H.265、WebM）会自动交给后台本地 ffmpeg 转码。</p>
             </div>
           </div>
           <div class="tool-work">
@@ -661,7 +669,7 @@
                 <span class="dim-times" aria-hidden="true">×</span>
                 <label class="dim-field">
                   <span>高度</span>
-                  <span class="dim-box"><input type="number" id="videoH" min="16" max="4096" step="2" value="400" /><i>px</i></span>
+                  <span class="dim-box"><input type="number" id="videoH" min="16" max="4096" step="2" value="438" /><i>px</i></span>
                 </label>
               </div>
               <label class="size-lock"><input type="checkbox" id="videoLockRatio" /><span>锁定源比例</span></label>
@@ -669,17 +677,17 @@
               <div class="preset-block">
                 <span class="preset-label">常用尺寸</span>
                 <div class="size-presets" id="videoPresets">
-                  <button type="button" data-w="800" data-h="400" class="size-preset active">
-                    <span class="preset-shape" style="--ar:2" aria-hidden="true"><i></i></span>
-                    <span class="preset-txt"><b>门牌媒体区</b><small>800 × 400</small></span>
+                  <button type="button" id="videoPresetMedia" data-w="800" data-h="438" class="size-preset active">
+                    <span class="preset-shape" style="--ar:1.826" aria-hidden="true"><i></i></span>
+                    <span class="preset-txt"><b>竖屏视频媒体区</b><small>800 × 438</small></span>
                   </button>
                   <button type="button" data-w="800" data-h="450" class="size-preset">
                     <span class="preset-shape" style="--ar:1.777" aria-hidden="true"><i></i></span>
                     <span class="preset-txt"><b>竖版媒体</b><small>800 × 450</small></span>
                   </button>
-                  <button type="button" data-w="1280" data-h="800" class="size-preset">
-                    <span class="preset-shape" style="--ar:1.6" aria-hidden="true"><i></i></span>
-                    <span class="preset-txt"><b>横屏</b><small>1280 × 800</small></span>
+                  <button type="button" data-w="438" data-h="800" class="size-preset">
+                    <span class="preset-shape" style="--ar:0.5475" aria-hidden="true"><i></i></span>
+                    <span class="preset-txt"><b>横屏视频媒体区</b><small>438 × 800</small></span>
                   </button>
                   <button type="button" data-w="0" data-h="0" class="size-preset">
                     <span class="preset-shape is-any" style="--ar:1" aria-hidden="true"><i></i></span>
@@ -1098,6 +1106,7 @@
                   <li><b>实时预览：</b>左侧改任何参数，右侧画布立即更新；拖动「缩放」滑块可放大细看（20%～160%）。</li>
                   <li><b>门牌边框：</b>点预览右上角「门牌边框」按钮，可在预览上显示 / 隐藏模拟的黑色设备外框，便于看装上墙后的效果；边框只影响预览，不会导进图片。</li>
                   <li><b>全屏显示：</b>点「全屏显示」把预览铺满屏幕给客户看效果，按 Esc 或再点一次退出，退出后自动恢复原来的缩放。</li>
+                  <li><b>单独显示：</b>点「单独显示」会把预览放进一个独立窗口，方便拖到副屏或单独展示；左侧编辑区同时自动铺开，继续修改时独立窗口实时同步。点顶部「收回预览」或直接关闭独立窗口即可恢复。</li>
                   <li><b>导出尺寸：</b>导出按当前画布方向出图——竖屏 800×1280、横屏 1280×800，与预览完全一致，播放时不会出现黑边。</li>
                 </ul>
               </div>
@@ -1115,7 +1124,7 @@
               <h3><span class="tut-no">5</span>素材库与素材工具</h3>
               <ul class="tut-list">
                 <li><b>素材库（右侧抽屉）：</b>在「背景设置」点「打开素材库选背景」或第 4 步「装饰素材」点分类按钮，会从右侧滑出素材抽屉：支持上传、删除、搜索，点一张立即应用到当前画布。</li>
-                <li><b>素材工具：</b>提供「图片尺寸调整」「图片去水印」「视频格式转换」三个小工具。尺寸调整可以自己填目标宽高，勾选锁定原图比例；视频转换可按模板尺寸（如 800×400）裁切输出，播放时不留黑边。处理记录自动保存在下方列表。</li>
+                <li><b>素材工具：</b>提供「图片尺寸调整」「图片去水印」「视频格式转换」三个小工具。尺寸调整可以自己填目标宽高，勾选锁定原图比例；视频转换可按模板尺寸裁切输出（竖屏视频媒体区默认 800×438、横屏视频媒体区 438×800），播放时不留黑边。处理记录自动保存在下方列表。</li>
                 <li><b>场景素材：</b>线条、纹理、机位牌、框框、纹样按场景显示，可拖动缩放、改颜色。</li>
               </ul>
               <div class="tut-wide-pair">
@@ -1177,6 +1186,7 @@
             <label class="zoom-ctrl">缩放 <input type="range" id="previewZoom" min="20" max="160" value="45" /><b id="previewZoomVal">45%</b></label>
             <button class="btn btn-outline btn-sm preview-toggle" id="previewBezel" type="button" aria-pressed="true" title="显示/隐藏门牌黑色边框（仅预览，不影响导出图片）">门牌边框</button>
             <button class="btn btn-outline btn-sm preview-toggle" id="previewFullscreen" type="button" title="全屏查看预览">全屏显示</button>
+            <button class="btn btn-outline btn-sm preview-toggle" id="previewDetach" type="button" title="把预览放到独立窗口显示，编辑区自动铺开">单独显示</button>
             <button class="btn btn-outline btn-sm" id="resetOffset" type="button">重置位置</button>
           </div>
         </div>
@@ -1210,7 +1220,7 @@
   </main>
 
   <script src="js/dp-core.js?v=20261217b"></script>
-  <script type="module" src="js/app.js?v=20261221e"></script>
+  <script type="module" src="js/app.js?v=20261221k"></script>
   <script type="module" src="js/dp-pages.js?v=20261221b"></script>
 
   <!-- 布局选择界面（缩略图画廊） -->
